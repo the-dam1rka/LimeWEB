@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ЛаймКрафт Hub</title>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    :root {
+      --bg: #0f1318;
+      --bg-card: #161c24;
+      --bg-hover: #1e2631;
+      --border: #26303d;
+      --lime: #84cc16;
+      --lime-dark: #4d7c0f;
+      --lime-glow: rgba(132, 204, 22, 0.15);
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --gold: #f59e0b;
+      --blue: #38bdf8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* HEADER */
+    header {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(15, 19, 24, 0.9); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      height: 64px; padding: 0 20px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .header-left { display: flex; align-items: center; gap: 14px; }
+    .burger-btn {
+      background: var(--bg-card); border: 1px solid var(--border); color: var(--text);
+      width: 40px; height: 40px; border-radius: 10px; cursor: pointer;
+      display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px;
+      transition: 0.2s;
+    }
+    .burger-btn:hover { border-color: var(--lime); background: var(--bg-hover); }
+    .burger-btn span { width: 18px; height: 2px; background: var(--text); border-radius: 2px; }
+
+    .logo {
+      font-weight: 800; font-size: 19px; cursor: pointer;
+      display: flex; align-items: center; gap: 8px; color: #fff; text-decoration: none;
+    }
+    .logo span { color: var(--lime); }
+
+    /* USER PILL */
+    .user-pill {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--bg-card); border: 1px solid var(--border);
+      padding: 6px 14px 6px 8px; border-radius: 12px; cursor: pointer; transition: 0.2s;
+    }
+    .user-pill:hover { border-color: var(--lime); background: var(--bg-hover); }
+    .user-pill img { width: 32px; height: 32px; border-radius: 6px; image-rendering: pixelated; background: #222; }
+    .user-pill-info { display: flex; flex-direction: column; line-height: 1.2; }
+    .user-pill-name { font-weight: 700; font-size: 14px; }
+    .user-pill-bal { font-size: 12px; color: var(--lime); font-weight: 600; }
+
+    /* SIDEBAR */
+    .drawer-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 150; display: none; }
+    .drawer-overlay.open { display: block; }
+    .drawer {
+      position: fixed; top: 0; left: -300px; width: 280px; height: 100vh;
+      background: var(--bg-card); border-right: 1px solid var(--border);
+      z-index: 200; padding: 20px; transition: 0.25s ease; overflow-y: auto;
+    }
+    .drawer.open { left: 0; }
+    .drawer-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+    }
+    .nav-group-title {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+      color: var(--text-muted); margin: 18px 0 8px 10px; font-weight: 700;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 8px; cursor: pointer;
+      color: var(--text); font-size: 14px; font-weight: 500; transition: 0.15s; margin-bottom: 2px;
+    }
+    .nav-item:hover, .nav-item.active { background: var(--lime-glow); color: var(--lime); }
+    .nav-sub { padding-left: 22px; display: none; }
+    .nav-sub.open { display: block; }
+
+    /* COVER BANNER (ЛЕДЕНЦЫ НАВЕРХУ) */
+    .page-cover {
+      width: 100%; height: 210px; position: relative; overflow: hidden;
+      border-bottom: 1px solid var(--border);
+    }
+    .page-cover img {
+      width: 100%; height: 100%; object-fit: cover; object-position: 50% 82%;
+    }
+    .page-cover::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(to bottom, transparent 40%, var(--bg) 100%);
+    }
+
+    main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 80px; }
+    .page { display: none; animation: fadeIn 0.25s ease; }
+    .page.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    .advent-banner {
+      background: linear-gradient(135deg, #1a2e1a 0%, #16222f 100%);
+      border: 1px solid var(--lime-dark); border-radius: 16px; padding: 26px; margin-bottom: 24px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px;
+    }
+    .btn {
+      background: var(--lime); color: #0f1318; border: none; padding: 11px 20px; border-radius: 10px;
+      font-weight: 700; font-size: 14px; cursor: pointer; transition: 0.2s;
+      display: inline-flex; align-items: center; gap: 8px; text-decoration: none;
+    }
+    .btn:hover { background: #9ae622; transform: translateY(-1px); }
+    .btn-secondary { background: var(--bg-hover); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { border-color: var(--lime); }
+
+    .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 22px; margin-bottom: 20px; }
+    .quote-box {
+      background: rgba(56, 189, 248, 0.08); border-left: 4px solid var(--blue);
+      padding: 16px 20px; border-radius: 0 12px 12px 0; margin: 18px 0; font-size: 15px;
+    }
+    .checklist { list-style: none; margin-top: 10px; }
+    .checklist li { margin-bottom: 8px; }
+    .checklist li.strike { text-decoration: line-through; color: var(--text-muted); }
+
+    /* ИНТЕРАКТИВНАЯ КНИГА-ФОТОАЛЬБОМ */
+    .book-closed {
+      background: linear-gradient(145deg, #25161a 0%, #18221c 100%);
+      border: 2px dashed var(--lime-dark); border-radius: 16px; padding: 28px;
+      text-align: center; cursor: pointer; transition: 0.25s; margin: 18px 0;
+    }
+    .book-closed:hover { border-color: var(--lime); transform: translateY(-2px); box-shadow: 0 10px 25px rgba(132,204,22,0.12); }
+    .book-opened {
+      display: none; background: #131820; border: 1px solid var(--lime-dark);
+      border-radius: 16px; padding: 24px; margin: 18px 0;
+    }
+    .book-opened.active { display: block; animation: fadeIn 0.3s ease; }
+    .tome-block { margin-bottom: 32px; padding-bottom: 24px; border-bottom: 1px dashed var(--border); }
+    .tome-block:last-of-type { border-bottom: none; margin-bottom: 12px; }
+    .tome-title { color: var(--lime); font-size: 18px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+
+    /* СЕТКА КАК НА СКРИНШОТЕ: 2 СЛЕВА, 1 БОЛЬШАЯ СПРАВА */
+    .album-grid-asymmetric {
+      display: grid; grid-template-columns: 1fr 1.6fr; gap: 16px; align-items: stretch;
+    }
+    .album-col-left { display: flex; flex-direction: column; gap: 16px; }
+    .album-grid-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 720px) {
+      .album-grid-asymmetric, .album-grid-2col { grid-template-columns: 1fr; }
+    }
+
+    .photo-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+      overflow: hidden; cursor: zoom-in; transition: 0.2s; display: flex; flex-direction: column;
+    }
+    .photo-card:hover { border-color: var(--lime); transform: scale(1.01); }
+    .photo-card img { width: 100%; height: 100%; min-height: 160px; object-fit: cover; display: block; background: #0c0f14; }
+    .photo-caption { padding: 8px 12px; font-size: 13px; color: var(--text-muted); text-align: center; background: var(--bg-card); }
+        /* ЛАЙМДВЕНТ И ВИКИ */
+    .advent-layout, .wiki-layout { display: grid; grid-template-columns: 1fr 290px; gap: 24px; }
+    @media (max-width: 850px) { .advent-layout, .wiki-layout { grid-template-columns: 1fr; } }
+
+    .days-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 14px; }
+    .day-box {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px 12px; text-align: center; cursor: pointer; transition: 0.2s;
+    }
+    .day-box.open { border-color: rgba(132, 204, 22, 0.45); }
+    .day-box.open:hover { border-color: var(--lime); transform: translateY(-3px); background: var(--bg-hover); }
+    .day-box.done { border-color: var(--lime); background: rgba(132, 204, 22, 0.08); }
+    .day-box.locked { opacity: 0.55; cursor: not-allowed; }
+    .day-num { font-size: 26px; font-weight: 800; color: #fff; }
+    .day-month { font-size: 12px; color: var(--text-muted); text-transform: uppercase; }
+    .day-status { margin-top: 8px; font-size: 12px; font-weight: 600; }
+
+    .infobox { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; height: fit-content; }
+    .infobox h4 { background: var(--bg-hover); padding: 8px 12px; border-radius: 8px; text-align: center; margin-bottom: 12px; color: var(--lime); }
+    .infobox-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .infobox-row:last-child { border-bottom: none; }
+
+    .season-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+    .season-tab { padding: 8px 16px; border-radius: 8px; background: var(--bg-card); border: 1px solid var(--border); color: var(--text); cursor: pointer; font-weight: 600; }
+    .season-tab.active { background: var(--lime); color: #0f1318; border-color: var(--lime); }
+
+    /* MODALS & LIGHTBOX */
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 300; display: none; align-items: center; justify-content: center; padding: 16px; }
+    .modal-bg.open { display: flex; }
+    .modal { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; max-width: 480px; width: 100%; padding: 24px; position: relative; max-height: 90vh; overflow-y: auto; }
+    .modal-close { position: absolute; top: 16px; right: 16px; background: none; border: none; color: var(--text-muted); font-size: 22px; cursor: pointer; }
+    input[type="text"], input[type="password"] { width: 100%; padding: 12px 14px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); color: #fff; font-size: 15px; margin: 8px 0 14px; }
+    input:focus { outline: none; border-color: var(--lime); }
+    .shop-item { border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .code-badge { background: #0f1318; border: 1px dashed var(--lime); color: var(--lime); padding: 6px 10px; border-radius: 6px; font-family: monospace; font-weight: 700; display: inline-block; margin-top: 4px; }
+    .tabs-bar { display: flex; gap: 10px; border-bottom: 1px solid var(--border); margin-bottom: 16px; padding-bottom: 10px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-left">
+      <button class="burger-btn" onclick="toggleDrawer()"><span></span><span></span><span></span></button>
+      <div class="logo" onclick="showPage('home')">✳️ ЛаймКрафт <span>Hub</span></div>
+    </div>
+    <div class="user-pill" onclick="handleUserClick()">
+      <img id="header-avatar" src="https://mc-heads.net" alt="Avatar" />
+      <div class="user-pill-info">
+        <span class="user-pill-name" id="header-nick">Войти в профиль</span>
+        <span class="user-pill-bal" id="header-bal">Нажми для входа</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="drawer-overlay" id="drawer-overlay" onclick="toggleDrawer()"></div>
+  <nav class="drawer" id="drawer">
+    <div class="drawer-header">
+      <strong>🧭 Навигация</strong>
+      <button style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;" onclick="toggleDrawer()">✕</button>
+    </div>
+    <div class="nav-item active" onclick="showPage('home')">🏠 Главная (Hub)</div>
+    <div class="nav-item" onclick="showPage('advent')">🎄 Лаймдвент (14–27 дек)</div>
+    <div class="nav-item" onclick="handleUserClick(); toggleDrawer();">🛍️ Профиль и Магазин</div>
+    <div class="nav-group-title">Гайдбук</div>
+    <div class="nav-item" onclick="showPage('info')">ℹ️ Информация про сервер</div>
+    <div class="nav-item" onclick="showPage('rules')">📜 Правила</div>
+    <div class="nav-item" onclick="showPage('lore')">⏳ Хронология (4 сезона)</div>
+    <div class="nav-item" onclick="toggleMech()">⚙️ Механики ▾</div>
+    <div class="nav-sub" id="mech-sub">
+      <div class="nav-item" onclick="showPage('mech-crafts')">🔨 Особые крафты</div>
+      <div class="nav-item" onclick="showPage('mech-brew')">🍺 Пивоварение</div>
+      <div class="nav-item" onclick="showPage('mech-cmds')">⌨️ Команды</div>
+    </div>
+  </nav>
+
+  <!-- ОБЛОЖКА С ЛЕДЕНЦАМИ НАВЕРХУ -->
+  <div class="page-cover" id="top-cover">
+    <img src="https://gitbook.com" alt="Новогодняя обложка" />
+  </div>
+
+  <main>
+    <!-- ГЛАВНАЯ СТРАНИЦА -->
+    <section id="page-home" class="page active">
+      <div class="advent-banner">
+        <div>
+          <h2>🎄 Лаймдвент 2026 уже идёт!</h2>
+          <p>Открывай новогодние боксы с 14 по 27 декабря, выполняй задания по серверу, копи снежинки ❄️ и обменивай их на кастомизацию или реальные призы.</p>
+        </div>
+        <button class="btn" onclick="showPage('advent')">Открыть Лаймдвент →</button>
+      </div>
+
+      <div class="card">
+        <h1>✳️ ЛаймКрафт Hub</h1>
+        <p style="color:var(--text-muted); margin-top:6px;">В этом мешочке среди подарков вы узнаете нужную информацию о сервере, вспомните историю сезонов и поучаствуете в зимнем ивенте.</p>
+        <h3 style="margin-top:20px;">Твой дальнейший план:</h3>
+        <ul class="checklist">
+          <li>✅ Потыкать тут всё</li>
+          <li>✅ Получить вайбик</li>
+          <li class="strike">⬜ Найти секретную подсказку кто это написал!?</li>
+          <li>👉 Вступить в наше сообщество и зайти в Лаймдвент</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>Там, где неба кончается край... RECAP!</h2>
+        <div class="quote-box">
+          «Вот и всё! Неплохой получился 2026: ламповый, драйвовый, местами хардкорный, но точно легендарный. Этот год научил нас держаться вместе, строить, создавать и не бояться любых челленджей. Главное, что мы закрываем эту главу красиво. Конец, но… Как обычно бывает, когда заканчивается одна история, всегда начинается новая…»
+        </div>
+
+        <h2 style="margin-top:24px;">А вспомним как это было!</h2>
+
+        <!-- ЗАКРЫТАЯ КНИГА (ПО УМОЛЧАНИЮ) -->
+        <div class="book-closed" id="album-closed" onclick="toggleAlbum(true)">
+          <div style="font-size:48px; margin-bottom:8px;">📕🎄</div>
+          <h3 style="color:#fff; margin-bottom:6px;">Новогодний фотоальбом ЛаймКрафта (3 тома)</h3>
+          <p style="color:var(--text-muted); font-size:14px; margin-bottom:14px;">Нажми, чтобы раскрыть книгу воспоминаний и посмотреть скриншоты</p>
+          <span class="btn">📖 Открыть фотоальбом</span>
+        </div>
+
+        <!-- ОТКРЫТАЯ КНИГА С 3 ТОМАМИ -->
+        <div class="book-opened" id="album-opened">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
+            <span style="color:var(--lime); font-weight:700;">📖 Открытый фотоальбом (нажми на фото, чтобы увеличить)</span>
+            <button class="btn btn-secondary" style="padding:6px 12px; font-size:13px;" onclick="toggleAlbum(false)">📕 Свернуть</button>
+          </div>
+
+          <!-- ТОМ 1: КАК НА СКРИНШОТЕ (2 СЛЕВА, 1 БОЛЬШАЯ СПРАВА) -->
+          <div class="tome-block">
+            <h3 class="tome-title">Том I • А вот..</h3>
+            <div class="album-grid-asymmetric">
+              <div class="album-col-left">
+                <div class="photo-card" onclick="openLightbox(this)">
+                  <img src="https://placehold.co" alt="Тут я был..." />
+                  <div class="photo-caption">Тут я был...</div>
+                </div>
+                <div class="photo-card" onclick="openLightbox(this)">
+                  <img src="https://placehold.co" alt="Здесь не был..." />
+                  <div class="photo-caption">Здесь не был...</div>
+                </div>
+              </div>
+              <div class="photo-card" onclick="openLightbox(this)">
+                <img src="https://placehold.co" alt="POV любого человека" />
+                <div class="photo-caption">POV любого человека: фотография на которой меня нет</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ТОМ 2: 2 КОЛОНКИ ПО 2 ФОТО -->
+          <div class="tome-block">
+            <h3 class="tome-title">Том II • А здесь мы..</h3>
+            <div class="album-grid-2col">
+              <div class="photo-card" onclick="openLightbox(this)">
+                <img src="https://placehold.co" alt="Зачитали рэп" />
+                <div class="photo-caption">Зачитали рэп с Чудаковым, Пупсенем и Джорджом</div>
+              </div>
+              <div class="photo-card" onclick="openLightbox(this)">
+                <img src="https://placehold.co" alt="Философствовали о жизни" />
+                    /* ЛАЙМДВЕНТ И ВИКИ */
+    .advent-layout, .wiki-layout { display: grid; grid-template-columns: 1fr 290px; gap: 24px; }
+    @media (max-width: 850px) { .advent-layout, .wiki-layout { grid-template-columns: 1fr; } }
+
+    .days-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 14px; }
+    .day-box {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px 12px; text-align: center; cursor: pointer; transition: 0.2s;
+    }
+    .day-box.open { border-color: rgba(132, 204, 22, 0.45); }
+    .day-box.open:hover { border-color: var(--lime); transform: translateY(-3px); background: var(--bg-hover); }
+    .day-box.done { border-color: var(--lime); background: rgba(132, 204, 22, 0.08); }
+    .day-box.locked { opacity: 0.55; cursor: not-allowed; }
+    .day-num { font-size: 26px; font-weight: 800; color: #fff; }
+    .day-month { font-size: 12px; color: var(--text-muted); text-transform: uppercase; }
+    .day-status { margin-top: 8px; font-size: 12px; font-weight: 600; }
+
+    .infobox { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; height: fit-content; }
+    .infobox h4 { background: var(--bg-hover); padding: 8px 12px; border-radius: 8px; text-align: center; margin-bottom: 12px; color: var(--lime); }
+    .infobox-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .infobox-row:last-child { border-bottom: none; }
+
+    .season-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+    .season-tab { padding: 8px 16px; border-radius: 8px; background: var(--bg-card); border: 1px solid var(--border); color: var(--text); cursor: pointer; font-weight: 600; }
+    .season-tab.active { background: var(--lime); color: #0f1318; border-color: var(--lime); }
+
+    /* MODALS & LIGHTBOX */
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 300; display: none; align-items: center; justify-content: center; padding: 16px; }
+    .modal-bg.open { display: flex; }
+    .modal { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; max-width: 480px; width: 100%; padding: 24px; position: relative; max-height: 90vh; overflow-y: auto; }
+    .modal-close { position: absolute; top: 16px; right: 16px; background: none; border: none; color: var(--text-muted); font-size: 22px; cursor: pointer; }
+    input[type="text"], input[type="password"] { width: 100%; padding: 12px 14px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); color: #fff; font-size: 15px; margin: 8px 0 14px; }
+    input:focus { outline: none; border-color: var(--lime); }
+    .shop-item { border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .code-badge { background: #0f1318; border: 1px dashed var(--lime); color: var(--lime); padding: 6px 10px; border-radius: 6px; font-family: monospace; font-weight: 700; display: inline-block; margin-top: 4px; }
+    .tabs-bar { display: flex; gap: 10px; border-bottom: 1px solid var(--border); margin-bottom: 16px; padding-bottom: 10px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-left">
+      <button class="burger-btn" onclick="toggleDrawer()"><span></span><span></span><span></span></button>
+      <div class="logo" onclick="showPage('home')">✳️ ЛаймКрафт <span>Hub</span></div>
+    </div>
+    <div class="user-pill" onclick="handleUserClick()">
+      <img id="header-avatar" src="https://mc-heads.net" alt="Avatar" />
+      <div class="user-pill-info">
+        <span class="user-pill-name" id="header-nick">Войти в профиль</span>
+        <span class="user-pill-bal" id="header-bal">Нажми для входа</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="drawer-overlay" id="drawer-overlay" onclick="toggleDrawer()"></div>
+  <nav class="drawer" id="drawer">
+    <div class="drawer-header">
+      <strong>🧭 Навигация</strong>
+      <button style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;" onclick="toggleDrawer()">✕</button>
+    </div>
+    <div class="nav-item active" onclick="showPage('home')">🏠 Главная (Hub)</div>
+    <div class="nav-item" onclick="showPage('advent')">🎄 Лаймдвент (14–27 дек)</div>
+    <div class="nav-item" onclick="handleUserClick(); toggleDrawer();">🛍️ Профиль и Магазин</div>
+    <div class="nav-group-title">Гайдбук</div>
+    <div class="nav-item" onclick="showPage('info')">ℹ️ Информация про сервер</div>
+    <div class="nav-item" onclick="showPage('rules')">📜 Правила</div>
+    <div class="nav-item" onclick="showPage('lore')">⏳ Хронология (4 сезона)</div>
+    <div class="nav-item" onclick="toggleMech()">⚙️ Механики ▾</div>
+    <div class="nav-sub" id="mech-sub">
+      <div class="nav-item" onclick="showPage('mech-crafts')">🔨 Особые крафты</div>
+      <div class="nav-item" onclick="showPage('mech-brew')">🍺 Пивоварение</div>
+      <div class="nav-item" onclick="showPage('mech-cmds')">⌨️ Команды</div>
+    </div>
+  </nav>
+
+  <!-- ОБЛОЖКА С ЛЕДЕНЦАМИ НАВЕРХУ -->
+  <div class="page-cover" id="top-cover">
+    <img src="https://gitbook.com" alt="Новогодняя обложка" />
+  </div>
+
+  <main>
+    <!-- ГЛАВНАЯ СТРАНИЦА -->
+    <section id="page-home" class="page active">
+      <div class="advent-banner">
+        <div>
+          <h2>🎄 Лаймдвент 2026 уже идёт!</h2>
+          <p>Открывай новогодние боксы с 14 по 27 декабря, выполняй задания по серверу, копи снежинки ❄️ и обменивай их на кастомизацию или реальные призы.</p>
+        </div>
+        <button class="btn" onclick="showPage('advent')">Открыть Лаймдвент →</button>
+      </div>
+
+      <div class="card">
+        <h1>✳️ ЛаймКрафт Hub</h1>
+        <p style="color:var(--text-muted); margin-top:6px;">В этом мешочке среди подарков вы узнаете нужную информацию о сервере, вспомните историю сезонов и поучаствуете в зимнем ивенте.</p>
+        <h3 style="margin-top:20px;">Твой дальнейший план:</h3>
+        <ul class="checklist">
+          <li>✅ Потыкать тут всё</li>
+          <li>✅ Получить вайбик</li>
+          <li class="strike">⬜ Найти секретную подсказку кто это написал!?</li>
+          <li>👉 Вступить в наше сообщество и зайти в Лаймдвент</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>Там, где неба кончается край... RECAP!</h2>
+        <div class="quote-box">
+          «Вот и всё! Неплохой получился 2026: ламповый, драйвовый, местами хардкорный, но точно легендарный. Этот год научил нас держаться вместе, строить, создавать и не бояться любых челленджей. Главное, что мы закрываем эту главу красиво. Конец, но… Как обычно бывает, когда заканчивается одна история, всегда начинается новая…»
+        </div>
+
+        <h2 style="margin-top:24px;">А вспомним как это было!</h2>
+
+        <!-- ЗАКРЫТАЯ КНИГА (ПО УМОЛЧАНИЮ) -->
+        <div class="book-closed" id="album-closed" onclick="toggleAlbum(true)">
+          <div style="font-size:48px; margin-bottom:8px;">📕🎄</div>
+          <h3 style="color:#fff; margin-bottom:6px;">Новогодний фотоальбом ЛаймКрафта (3 тома)</h3>
+          <p style="color:var(--text-muted); font-size:14px; margin-bottom:14px;">Нажми, чтобы раскрыть книгу воспоминаний и посмотреть скриншоты</p>
+          <span class="btn">📖 Открыть фотоальбом</span>
+        </div>
+
+        <!-- ОТКРЫТАЯ КНИГА С 3 ТОМАМИ -->
+        <div class="book-opened" id="album-opened">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
+            <span style="color:var(--lime); font-weight:700;">📖 Открытый фотоальбом (нажми на фото, чтобы увеличить)</span>
+            <button class="btn btn-secondary" style="padding:6px 12px; font-size:13px;" onclick="toggleAlbum(false)">📕 Свернуть</button>
+          </div>
+
+          <!-- ТОМ 1: КАК НА СКРИНШОТЕ (2 СЛЕВА, 1 БОЛЬШАЯ СПРАВА) -->
+          <div class="tome-block">
+            <h3 class="tome-title">Том I • А вот..</h3>
+            <div class="album-grid-asymmetric">
+              <div class="album-col-left">
+                <div class="photo-card" onclick="openLightbox(this)">
+                  <img src="https://placehold.co" alt="Тут я был..." />
+                  <div class="photo-caption">Тут я был...</div>
+                </div>
+                <div class="photo-card" onclick="openLightbox(this)">
+                  <img src="https://placehold.co" alt="Здесь не был..." />
+                  <div class="photo-caption">Здесь не был...</div>
+                </div>
+              </div>
+              <div class="photo-card" onclick="openLightbox(this)">
+                <img src="https://placehold.co" alt="POV любого человека" />
+                <div class="photo-caption">POV любого человека: фотография на которой меня нет</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ТОМ 2: 2 КОЛОНКИ ПО 2 ФОТО -->
+          <div class="tome-block">
+            <h3 class="tome-title">Том II • А здесь мы..</h3>
+            <div class="album-grid-2col">
+              <div class="photo-card" onclick="openLightbox(this)">
+                <img src="https://placehold.co" alt="Зачитали рэп" />
+                <div class="photo-caption">Зачитали рэп с Чудаковым, Пупсенем и Джорджом</div>
+              </div>
+              <div class="photo-card" onclick="openLightbox(this)">
+                <img src="https://placehold.co" alt="Философствовали о жизни" />
+                                <div class="photo-caption">Философствовали о жизни и пельменьках</div>
+              </div>
+              <div class="photo-card" onclick="openLightbox(this)">
+                <img src="https://placehold.co" alt="Met new people" />
+                <div class="photo-caption">Met new people and discovered A LOT of new things</div>
+              </div>
+              <div class="photo-card" onclick="openLightbox(this)">
+                <img src="https://placehold.co" alt="Боролись за правосудие" />
+                <div class="photo-caption">Боролись за правосудие, пока другие пытались нам мешать</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ТОМ 3 -->
+          <div class="tome-block">
+            <h3 class="tome-title">Том III • Легендарные моменты</h3>
+            <div class="album-grid-asymmetric">
+              <div class="album-col-left">
+                <div class="photo-card" onclick="openLightbox(this)">
+                  <img src="https://placehold.co" alt="Кадр 1" />
+                  <div class="photo-caption">Подпись к первому кадру 3-го тома</div>
+                </div>
+                <div class="photo-card" onclick="openLightbox(this)">
+                  <img src="https://placehold.co" alt="Кадр 2" />
+                  <div class="photo-caption">Подпись ко второму кадру 3-го тома</div>
+                </div>
+              </div>
+              <div class="photo-card" onclick="openLightbox(this)">
+                <img src="https://placehold.co" alt="Главный кадр" />
+                <div class="photo-caption">Главный кадр финала 2026 года</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="text-align:center; margin-top:16px;">
+            <button class="btn btn-secondary" onclick="toggleAlbum(false)">📕 Закрыть фотоальбом</button>
+          </div>
+        </div>
+
+        <div class="quote-box" style="margin-top:22px;">
+          ℹ️ Следующий ивент уже не за горами. Следите за анонсами в нашем <a href="https://t.me" target="_blank" style="color:var(--blue); font-weight:700;">Telegram-сообществе ↗</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- СТРАНИЦА ЛАЙМДВЕНТА -->
+    <section id="page-advent" class="page">
+      <h1 style="margin-bottom:6px;">🎄 Лаймдвент (14 – 27 декабря)</h1>
+      <p style="color:var(--text-muted); margin-bottom:22px;">Каждый день открывается новое окошко. Отвечай правильно, чтобы получить снежинки ❄️</p>
+      <div class="advent-layout">
+        <div class="days-grid" id="days-grid"></div>
+        <aside class="card" style="height:fit-content;">
+          <div style="display:flex; align-items:center; gap:12px; margin-bottom:16px;">
+            <img id="side-avatar" src="https://mc-heads.net" style="width:48px;height:48px;border-radius:10px;image-rendering:pixelated;" />
+            <div>
+              <div style="font-weight:700; font-size:16px;" id="side-nick">Гость</div>
+              <div style="color:var(--lime); font-weight:700;" id="side-bal">Баланс: 0 ❄️</div>
+            </div>
+          </div>
+          <p style="font-size:13px; color:var(--text-muted); margin-bottom:16px;">Нажми ниже, чтобы сменить пиратский скин, посмотреть свои промокоды или зайти в магазин.</p>
+          <button class="btn" style="width:100%; justify-content:center;" onclick="handleUserClick()">🛍️ Профиль и Магазин</button>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ИНФОРМАЦИЯ ПРО СЕРВЕР -->
+    <section id="page-info" class="page">
+      <div class="wiki-layout">
+        <div class="card">
+          <h1>ℹ️ Информация про сервер</h1>
+          <p style="margin:12px 0;">ЛаймКрафт — уютный сервер друзей с упором на строительство, лор и ламповые ивенты.</p>
+          <h3>Как зайти?</h3>
+          <ol style="margin:12px 0 0 20px; color:var(--text-muted);">
+            <li>Запусти Minecraft Java Edition (подходит лицензия и пиратка).</li>
+            <li>Добавь сервер по IP: <span class="code-badge">play.limecraft.ru</span></li>
+          </ol>
+        </div>
+        <div class="infobox">
+          <h4>Паспорт сервера</h4>
+          <div class="infobox-row"><span>IP адрес</span><strong>play.limecraft.ru</strong></div>
+          <div class="infobox-row"><span>Версия</span><strong>1.21+ Java</strong></div>
+          <div class="infobox-row"><span>Текущий сезон</span><strong>4-й сезон</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ПРАВИЛА -->
+    <section id="page-rules" class="page">
+      <div class="card">
+        <h1>📜 Правила сервера</h1>
+        <ul style="margin:14px 0 0 20px; line-height:1.9;">
+          <li><strong>Без грифа и воровства:</strong> не ломай чужие постройки и не бери чужое.</li>
+          <li><strong>Без читов и X-Ray:</strong> честная игра для всех.</li>
+          <li><strong>Уважение в чате:</strong> без токсичности и спама.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ХРОНОЛОГИЯ 4 СЕЗОНОВ -->
+    <section id="page-lore" class="page">
+      <h1 style="margin-bottom:14px;">⏳ Хронология и Лор сезонов</h1>
+      <div class="season-tabs">
+        <button class="season-tab active" onclick="selectSeason(1, this)">1-й сезон</button>
+        <button class="season-tab" onclick="selectSeason(2, this)">2-й сезон</button>
+        <button class="season-tab" onclick="selectSeason(3, this)">3-й сезон</button>
+        <button class="season-tab" onclick="selectSeason(4, this)">4-й сезон (Текущий)</button>
+      </div>
+      <div class="wiki-layout">
+        <div class="card" id="season-content"></div>
+        <div class="infobox" id="season-infobox"></div>
+      </div>
+    </section>
+
+    <!-- МЕХАНИКИ -->
+    <section id="page-mech-crafts" class="page"><div class="card"><h1>🔨 Особые крафты</h1><p style="color:var(--text-muted);margin-top:10px;">Рецепты кастомных предметов сервера.</p></div></section>
+    <section id="page-mech-brew" class="page"><div class="card"><h1>🍺 Пивоварение</h1><p style="color:var(--text-muted);margin-top:10px;">Рецепты варки напитков в котле и выдержки в бочках.</p></div></section>
+    <section id="page-mech-cmds" class="page"><div class="card"><h1>⌨️ Команды</h1><p style="color:var(--text-muted);margin-top:10px;"><code>/sit</code>, <code>/lay</code>, <code>/code &lt;код&gt;</code></p></div></section>
+  </main>
+    <!-- МОДАЛЬНОЕ ОКНО: ВХОД -->
+  <div class="modal-bg" id="auth-modal">
+    <div class="modal">
+      <button class="modal-close" onclick="closeModal('auth-modal')">✕</button>
+      <div style="display:flex; align-items:center; gap:14px; margin-bottom:16px;">
+        <img id="login-preview-avatar" src="https://mc-heads.net" style="width:56px;height:56px;border-radius:12px;image-rendering:pixelated;border:1px solid var(--border);" />
+        <div>
+          <h3 style="margin:0;">Вход в ЛаймКрафт Hub</h3>
+          <p style="font-size:13px; color:var(--text-muted);">Введи игровой ник и придумай ПИН-код</p>
+        </div>
+      </div>
+      <label style="font-size:13px; color:var(--text-muted);">Игровой никнейм</label>
+      <input type="text" id="login-nick" placeholder="Например: Steve" oninput="previewHead(this.value)" />
+      <label style="font-size:13px; color:var(--text-muted);">ПИН-код (4 цифры)</label>
+      <input type="password" id="login-pin" maxlength="8" placeholder="••••" />
+      <p id="auth-error" style="color:#f87171; font-size:13px; margin-bottom:10px;"></p>
+      <button class="btn" style="width:100%; justify-content:center;" onclick="loginUser()">Войти / Создать профиль</button>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: ЗАДАНИЕ ДНЯ -->
+  <div class="modal-bg" id="task-modal">
+    <div class="modal">
+      <button class="modal-close" onclick="closeModal('task-modal')">✕</button>
+      <span style="color:var(--lime); font-weight:700; font-size:13px;" id="task-day-label">14 декабря</span>
+      <h2 id="task-title" style="margin:4px 0 12px;">Заголовок задания</h2>
+      <p id="task-question" style="margin-bottom:14px; white-space:pre-line;"></p>
+      <img id="task-image" src="" style="display:none; width:100%; border-radius:10px; margin-bottom:14px; border:1px solid var(--border);" />
+      <a id="task-file" href="#" target="_blank" class="btn btn-secondary" style="display:none; margin-bottom:14px;">📎 Скачать файл задания</a>
+      <div id="task-answer-block">
+        <input type="text" id="task-answer-input" placeholder="Введи ответ сюда..." />
+        <button class="btn" style="width:100%; justify-content:center;" onclick="sendAnswer()">Ответить (+<span id="task-reward">10</span> ❄️)</button>
+      </div>
+      <p id="task-feedback" style="margin-top:12px; font-weight:600; font-size:14px;"></p>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: ПРОФИЛЬ И МАГАЗИН -->
+  <div class="modal-bg" id="profile-modal">
+    <div class="modal" style="max-width:540px;">
+      <button class="modal-close" onclick="closeModal('profile-modal')">✕</button>
+      <div style="display:flex; align-items:center; gap:14px; margin-bottom:16px;">
+        <img id="prof-avatar" src="" style="width:60px;height:60px;border-radius:12px;image-rendering:pixelated;border:1px solid var(--lime);" />
+        <div>
+          <h3 id="prof-nick">Никнейм</h3>
+          <div style="color:var(--lime); font-weight:700;">Баланс: <span id="prof-bal">0</span> ❄️</div>
+        </div>
+      </div>
+
+      <div class="tabs-bar">
+        <button class="season-tab active" id="tab-btn-shop" onclick="switchProfileTab('shop')">🛍️ Магазин</button>
+        <button class="season-tab" id="tab-btn-codes" onclick="switchProfileTab('codes')">🎟️ Мои коды</button>
+        <button class="season-tab" id="tab-btn-skin" onclick="switchProfileTab('skin')">🎨 Аватар / Скин</button>
+      </div>
+
+      <div id="prof-tab-shop">
+        <div class="shop-item">
+          <div>
+            <strong>✨ Кастомизация на сервере</strong>
+            <p style="font-size:13px; color:var(--text-muted);">Выдаёт уникальный промокод для активации на сервере.</p>
+          </div>
+          <button class="btn" onclick="buyReward('custom', 30)">30 ❄️</button>
+        </div>
+        <div class="shop-item">
+          <div>
+            <strong>🎁 Риллайф-приз от админа</strong>
+            <p style="font-size:13px; color:var(--text-muted);">Выдаёт чек-код для получения приза в Telegram.</p>
+          </div>
+          <button class="btn" onclick="buyReward('irl', 100)">100 ❄️</button>
+        </div>
+        <div id="shop-result" style="margin-top:12px;"></div>
+      </div>
+
+      <div id="prof-tab-codes" style="display:none;">
+        <div id="my-codes-list" style="font-size:14px; color:var(--text-muted);">Загрузка...</div>
+      </div>
+
+      <div id="prof-tab-skin" style="display:none;">
+        <p style="font-size:13px; color:var(--text-muted); margin-bottom:12px;">
+          Если у тебя пиратка, загрузи файл своего Minecraft-скина (<code>.png</code> 64×64) — сайт сам вырежет голову с учётом шапки! Или загрузи любую картинку.
+        </p>
+        <input type="file" accept="image/png,image/jpeg,image/webp" onchange="handleSkinUpload(event)" style="color:var(--text);" />
+        <p id="skin-status" style="font-size:13px; color:var(--lime); margin-top:10px;"></p>
+      </div>
+
+      <div style="margin-top:20px; border-top:1px solid var(--border); padding-top:12px; text-align:right;">
+        <button class="btn btn-secondary" onclick="logoutUser()">Выйти из аккаунта</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ЛАЙТБОКС ДЛЯ УВЕЛИЧЕНИЯ ФОТО ИЗ АЛЬБОМА -->
+  <div class="modal-bg" id="lightbox-modal" onclick="closeModal('lightbox-modal')">
+    <div style="max-width:90vw; max-height:90vh; text-align:center;" onclick="event.stopPropagation()">
+      <img id="lightbox-img" src="" style="max-width:100%; max-height:80vh; border-radius:12px; border:1px solid var(--lime);" />
+      <p id="lightbox-cap" style="color:#fff; margin-top:10px; font-size:15px;"></p>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://supabase.co";
+    const SUPABASE_KEY = "sb_publishable__eDB6Fgynff6VUMgYzkteg_WN7OO7PY";
+    const ADMIN_TG = "твой_телеграм"; // <-- ЗАМЕНИ НА СВОЙ НИК В TELEGRAM (без @)
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let currentUser = JSON.parse(localStorage.getItem("lc_user") || "null");
+    let tasksCache = [];
+    let completedDays = [];
+    let activeTaskDay = null;
+
+    const SEASONS_DATA = {
+      1: { title: "1-й сезон: Начало истории", dates: "2023 год", version: "1.19.4", desc: "Самый первый запуск ЛаймКрафта. Первые базы, знакомство компании и зарождение традиций сервера.", saveUrl: "https://yandex.ru", photosUrl: "https://yandex.ru" },
+      2: { title: "2-й сезон: Эпоха построек", dates: "2024 год", version: "1.20.1", desc: "Масштабные проекты на спавне, первые крупные ивенты и сюжетные ветки.", saveUrl: "https://yandex.ru", photosUrl: "https://yandex.ru" },
+      3: { title: "3-й сезон: Новые горизонты", dates: "2025 год", version: "1.20.4", desc: "Развитие экономики, кланы, суды и легендарные вечерние посиделки.", saveUrl: "https://yandex.ru", photosUrl: "https://yandex.ru" },
+      4: { title: "4-й сезон: Текущая глава (2026)", dates: "2026 — сейчас", version: "1.21+", desc: "Актуальный сезон, в котором проходит Лаймдвент и пишутся новые страницы истории.", saveUrl: "", photosUrl: "https://yandex.ru" }
+    };
+
+    window.onload = async () => {
+      updateUserUI();
+      selectSeason(1, document.querySelector(".season-tab"));
+      await loadAdventData();
+    };
+
+    // КНИГА-ФОТОАЛЬБОМ И ЛАЙТБОКС
+    function toggleAlbum(open) {
+      document.getElementById("album-closed").style.display = open ? "none" : "block";
+      document.getElementById("album-opened").classList.toggle("active", open);
+    }
+
+    function openLightbox(cardEl) {
+      const img = cardEl.querySelector("img");
+      const cap = cardEl.querySelector(".photo-caption");
+      document.getElementById("lightbox-img").src = img.src;
+      document.getElementById("lightbox-cap").innerText = cap ? cap.innerText : "";
+      openModal("lightbox-modal");
+    }
+
+    // НАВИГАЦИЯ
+    function toggleDrawer() {
+      document.getElementById("drawer").classList.toggle("open");
+      document.getElementById("drawer-overlay").classList.toggle("open");
+    }
+    function toggleMech() { document.getElementById("mech-sub").classList.toggle("open"); }
+
+    function showPage(pageId) {
+      document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+      document.getElementById("page-" + pageId).classList.add("active");
+      document.getElementById("top-cover").style.display = (pageId === "home") ? "block" : "none";
+      if (document.getElementById("drawer").classList.contains("open")) toggleDrawer();
+      window.scrollTo(0, 0);
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add("open"); }
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+    // ХРОНОЛОГИЯ СЕЗОНОВ
+    function selectSeason(num, btn) {
+      document.querySelectorAll(".season-tabs .season-tab").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      const s = SEASONS_DATA[num];
+      document.getElementById("season-content").innerHTML = `
+        <h2>${s.title}</h2>
+        <p style="margin:14px 0; color:var(--text-muted);">${s.desc}</p>
+        <h3 style="margin-top:22px;">📦 Архив сезона</h3>
+        <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:12px;">
+          ${s.saveUrl ? `<a href="${s.saveUrl}" target="_blank" class="btn">💾 Скачать сейв карты</a>` : `<span style="color:var(--text-muted);font-size:14px;">Сезон ещё идёт — сейв появится после финала!</span>`}
+          ${s.photosUrl ? `<a href="${s.photosUrl}" target="_blank" class="btn btn-secondary">📸 Фотоальбом сезона</a>` : ``}
+        </div>`;
+      document.getElementById("season-infobox").innerHTML = `
+        <h4>Сезон #${num}</h4>
+        <div class="infobox-row"><span>Период</span><strong>${s.dates}</strong></div>
+        <div class="infobox-row"><span>Версия</span><strong>${s.version}</strong></div>
+        <div class="infobox-row"><span>Статус</span><strong>${num === 4 ? 'Идёт сейчас' : 'Завершён'}</strong></div>`;
+    }
+        // ПРОФИЛЬ И АВТОРИЗАЦИЯ
+    function previewHead(nick) {
+      const clean = nick.trim() || "Steve";
+      document.getElementById("login-preview-avatar").src = `https://mc-heads.net{encodeURIComponent(clean)}/64`;
+    }
+
+    function getAvatarUrl(user) {
+      if (!user) return "https://mc-heads.net";
+      if (user.avatar_url) return user.avatar_url;
+      return `https://mc-heads.net{encodeURIComponent(user.nickname)}/64`;
+    }
+
+    function updateUserUI() {
+      const av = getAvatarUrl(currentUser);
+      document.getElementById("header-avatar").src = av;
+      document.getElementById("side-avatar").src = av;
+
+      if (currentUser) {
+        document.getElementById("header-nick").innerText = currentUser.nickname;
+        document.getElementById("header-bal").innerText = `Баланс: ${currentUser.balance} ❄️`;
+        document.getElementById("side-nick").innerText = currentUser.nickname;
+        document.getElementById("side-bal").innerText = `Баланс: ${currentUser.balance} ❄️`;
+      } else {
+        document.getElementById("header-nick").innerText = "Войти в профиль";
+        document.getElementById("header-bal").innerText = "Нажми для входа";
+        document.getElementById("side-nick").innerText = "Гость";
+        document.getElementById("side-bal").innerText = "Войди, чтобы копить ❄️";
+      }
+    }
+
+    function handleUserClick() {
+      if (!currentUser) {
+        openModal("auth-modal");
+      } else {
+        document.getElementById("prof-avatar").src = getAvatarUrl(currentUser);
+        document.getElementById("prof-nick").innerText = currentUser.nickname;
+        document.getElementById("prof-bal").innerText = currentUser.balance;
+        switchProfileTab("shop");
+        openModal("profile-modal");
+      }
+    }
+
+    async function loginUser() {
+      const nick = document.getElementById("login-nick").value.trim();
+      const pin = document.getElementById("login-pin").value.trim();
+      const errEl = document.getElementById("auth-error");
+      errEl.innerText = "";
+
+      if (nick.length < 3 || pin.length < 4) {
+        errEl.innerText = "Введи ник (от 3 символов) и ПИН (минимум 4 цифры).";
+        return;
+      }
+
+      const { data, error } = await sb.rpc("auth_user", { p_nick: nick, p_pin: pin });
+      if (error) {
+        errEl.innerText = "Ошибка соединения с базой.";
+        return;
+      }
+
+      if (data.status === "wrong_pin") {
+        errEl.innerText = "Неверный ПИН-код для этого ника!";
+      } else {
+        currentUser = { ...data.user, pin };
+        localStorage.setItem("lc_user", JSON.stringify(currentUser));
+        updateUserUI();
+        closeModal("auth-modal");
+        await loadAdventData();
+      }
+    }
+
+    function logoutUser() {
+      currentUser = null;
+      localStorage.removeItem("lc_user");
+      updateUserUI();
+      closeModal("profile-modal");
+      renderDaysGrid();
+    }
+
+    function handleSkinUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = async function() {
+          const canvas = document.createElement("canvas");
+          canvas.width = 64;
+          canvas.height = 64;
+          const ctx = canvas.getContext("2d");
+          ctx.imageSmoothingEnabled = false;
+
+          if (img.width === 64 && (img.height === 64 || img.height === 32)) {
+            ctx.drawImage(img, 8, 8, 8, 8, 0, 0, 64, 64);
+            ctx.drawImage(img, 40, 8, 8, 8, 0, 0, 64, 64);
+          } else {
+            ctx.drawImage(img, 0, 0, 64, 64);
+          }
+
+          const base64 = canvas.toDataURL("image/png");
+          await sb.rpc("update_avatar", { p_nick: currentUser.nickname, p_pin: currentUser.pin, p_avatar: base64 });
+          currentUser.avatar_url = base64;
+          localStorage.setItem("lc_user", JSON.stringify(currentUser));
+          updateUserUI();
+          document.getElementById("prof-avatar").src = base64;
+          document.getElementById("skin-status").innerText = "✅ Голова скина обновлена!";
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ЛАЙМДВЕНТ
+    async function loadAdventData() {
+      const nick = currentUser ? currentUser.nickname : "";
+      const { data } = await sb.rpc("get_available_tasks", { p_nick: nick });
+      if (data) {
+        tasksCache = data.tasks || [];
+        completedDays = data.completed_days || [];
+      }
+      renderDaysGrid();
+    }
+
+    function renderDaysGrid() {
+      const grid = document.getElementById("days-grid");
+      grid.innerHTML = "";
+
+      for (let d = 14; d <= 27; d++) {
+        const task = tasksCache.find(t => t.day === d);
+        const isDone = completedDays.includes(d);
+        const box = document.createElement("div");
+
+        if (task) {
+          box.className = "day-box " + (isDone ? "done" : "open");
+          box.innerHTML = `<div class="day-num">${d}</div><div class="day-month">декабря</div><div class="day-status" style="color:${isDone ? 'var(--lime)' : 'var(--gold)'}">${isDone ? '✅ Выполнено' : `🎁 +${task.reward} ❄️`}</div>`;
+          box.onclick = () => openTaskModal(task, isDone);
+        } else {
+          box.className = "day-box locked";
+          box.innerHTML = `<div class="day-num">${d}</div><div class="day-month">декабря</div><div class="day-status">🔒 Закрыто</div>`;
+        }
+        grid.appendChild(box);
+      }
+    }
+
+    function openTaskModal(task, isDone) {
+      if (!currentUser) { openModal("auth-modal"); return; }
+      activeTaskDay = task.day;
+      document.getElementById("task-day-label").innerText = `${task.day} декабря • Награда: ${task.reward} ❄️`;
+      document.getElementById("task-title").innerText = task.title;
+      document.getElementById("task-question").innerText = task.question;
+      document.getElementById("task-reward").innerText = task.reward;
+      document.getElementById("task-feedback").innerText = "";
+      document.getElementById("task-answer-input").value = "";
+
+      const imgEl = document.getElementById("task-image");
+      if (task.image_url) { imgEl.src = task.image_url; imgEl.style.display = "block"; }
+      else { imgEl.style.display = "none"; }
+
+      const fileEl = document.getElementById("task-file");
+      if (task.file_url) {
+        fileEl.href = task.file_url;
+        fileEl.innerText = "📎 " + (task.file_name || "Скачать файл задания");
+        fileEl.style.display = "inline-flex";
+      } else { fileEl.style.display = "none"; }
+
+      document.getElementById("task-answer-block").style.display = isDone ? "none" : "block";
+      if (isDone) document.getElementById("task-feedback").innerText = "✅ Ты уже решил это задание и получил снежинки!";
+      openModal("task-modal");
+    }
+
+    async function sendAnswer() {
+      const ans = document.getElementById("task-answer-input").value.trim();
+      const fb = document.getElementById("task-feedback");
+      if (!ans) return;
+
+      const { data } = await sb.rpc("submit_answer", {
+        p_nick: currentUser.nickname,
+        p_pin: currentUser.pin,
+        p_day: activeTaskDay,
+        p_answer: ans
+      });
+
+      if (data.status === "correct") {
+        currentUser.balance = data.balance;
+        localStorage.setItem("lc_user", JSON.stringify(currentUser));
+        updateUserUI();
+        fb.style.color = "var(--lime)";
+        fb.innerText = `🎉 Верно! Тебе начислено +${data.reward} ❄️`;
+        document.getElementById("task-answer-block").style.display = "none";
+        await loadAdventData();
+      } else {
+        fb.style.color = "#f87171";
+        fb.innerText = data.msg || "Неверный ответ!";
+      }
+    }
+
+    // МАГАЗИН
+    function switchProfileTab(tab) {
+      ["shop", "codes", "skin"].forEach(t => {
+        document.getElementById("prof-tab-" + t).style.display = (t === tab) ? "block" : "none";
+        document.getElementById("tab-btn-" + t).classList.toggle("active", t === tab);
+      });
+      if (tab === "codes") loadMyCodes();
+    }
+
+    async function buyReward(type, cost) {
+      const resEl = document.getElementById("shop-result");
+      resEl.innerHTML = "Обработка покупки...";
+
+      const { data } = await sb.rpc("buy_item", {
+        p_nick: currentUser.nickname,
+        p_pin: currentUser.pin,
+        p_type: type,
+        p_cost: cost
+      });
+
+      if (data.status === "ok") {
+        currentUser.balance = data.balance;
+        localStorage.setItem("lc_user", JSON.stringify(currentUser));
+        updateUserUI();
+        document.getElementById("prof-bal").innerText = data.balance;
+
+        if (type === "custom") {
+          resEl.innerHTML = `<div class="card" style="border-color:var(--lime);">✅ Куплено! Введи на сервере:<br><span class="code-badge">/code ${data.code}</span></div>`;
+        } else {
+          const tgText = encodeURIComponent(`Привет! Я купил риллайф-приз в Лаймдвенте. Мой ник: ${currentUser.nickname}, чек-код: ${data.code}`);
+          resEl.innerHTML = `<div class="card" style="border-color:var(--lime);">🎁 Чек сформирован: <span class="code-badge">${data.code}</span><br><br><a href="https://t.me{ADMIN_TG}?text=${tgText}" target="_blank" class="btn">Написать админу в Telegram</a></div>`;
+        }
+      } else {
+        resEl.innerHTML = `<span style="color:#f87171;">${data.msg}</span>`;
+      }
+    }
+
+        async function loadMyCodes() {
+      const listEl = document.getElementById("my-codes-list");
+      const { data } = await sb.rpc("get_my_codes", { p_nick: currentUser.nickname, p_pin: currentUser.pin });
+      if (!data || data.length === 0) {
+        listEl.innerText = "У тебя пока нет купленных наград.";
+        return;
+      }
+      listEl.innerHTML = data.map(item => `
+        <div style="padding:10px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+          <span>${item.type === 'custom' ? '✨ Кастомизация' : '🎁 Риллайф-приз'}</span>
+          <span class="code-badge">${item.code}</span>
+        </div>
+      `).join("");
+    }
+  </script>
+</body>
+</html>
+
+
+

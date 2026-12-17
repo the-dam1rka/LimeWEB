@@ -1,0 +1,1945 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>ЛаймКрафт Hub</title>
+    <link rel="icon" href="beb.png"/>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        :root {
+            --bg: #0f1318;
+            --bg-card: #161c24;
+            --bg-hover: #1e2631;
+            --border: #26303d;
+            --lime: #84cc16;
+            --lime-dark: #4d7c0f;
+            --lime-glow: rgba(132, 204, 22, 0.15);
+            --text: #e2e8f0;
+            --text-muted: #94a3b8;
+            --gold: #f59e0b;
+            --blue: #38bdf8;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(15, 19, 24, 0.9);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            height: 64px;
+            padding: 0 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .header-left { display: flex; align-items: center; gap: 14px; }
+
+        .burger-btn {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text);
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 5px;
+            transition: 0.2s;
+        }
+        .burger-btn:hover { border-color: var(--lime); background: var(--bg-hover); }
+        .burger-btn span { width: 18px; height: 2px; background: var(--text); border-radius: 2px; }
+
+        .logo {
+            font-weight: 800;
+            font-size: 19px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #fff;
+            text-decoration: none;
+        }
+        .logo span { color: var(--lime); }
+
+        .user-pill {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            padding: 6px 14px 6px 8px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .user-pill:hover { border-color: var(--lime); background: var(--bg-hover); }
+        .user-pill-info { display: flex; flex-direction: column; line-height: 1.2; }
+        .user-pill-name { font-weight: 700; font-size: 14px; }
+        .user-pill-bal { font-size: 12px; color: var(--lime); font-weight: 600; }
+
+        .avatar-box { position: relative; display: inline-block; flex-shrink: 0; }
+        .avatar-box > img:not(.avatar-wreath) {
+            width: 100%; height: 100%; display: block; object-fit: cover;
+            background: #222; image-rendering: pixelated;
+        }
+        .avatar-wreath {
+            position: absolute;
+            top: -25%;
+            left: 50%;
+            width: 195%;
+            height: auto;
+            transform: translateX(-50%);
+            object-fit: contain;
+            pointer-events: none;
+            z-index: 2;
+            background: transparent !important;
+            border-radius: 0 !important;
+            image-rendering: auto;
+        }
+
+        .drawer-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+            z-index: 150; display: none;
+        }
+        .drawer-overlay.open { display: block; }
+
+        .drawer {
+            position: fixed; top: 0; left: -300px; width: 280px; height: 100vh;
+            background: var(--bg-card); border-right: 1px solid var(--border);
+            z-index: 200; padding: 20px; transition: 0.25s ease; overflow-y: auto;
+        }
+        .drawer.open { left: 0; }
+        .drawer-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+        }
+        .nav-group-title {
+            font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+            color: var(--text-muted); margin: 18px 0 8px 10px; font-weight: 700;
+        }
+        .nav-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 12px; border-radius: 8px; cursor: pointer;
+            color: var(--text); font-size: 14px; font-weight: 500;
+            transition: 0.15s; margin-bottom: 2px;
+        }
+        .nav-item:hover, .nav-item.active { background: var(--lime-glow); color: var(--lime); }
+        .nav-sub { padding-left: 22px; display: none; }
+        .nav-sub.open { display: block; }
+        .nav-ico { width: 19px; height: 19px; object-fit: contain; flex-shrink: 0; }
+
+        .page-cover {
+            width: 100%; height: 210px; position: relative; overflow: hidden;
+            border-bottom: 1px solid var(--border);
+        }
+        .page-cover img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 82%; }
+        .page-cover::after {
+            content: ""; position: absolute; inset: 0;
+            background: linear-gradient(to bottom, transparent 40%, var(--bg) 100%);
+        }
+
+        main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 80px; }
+        .page { display: none; animation: fadeIn 0.25s ease; }
+        .page.active { display: block; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .advent-banner {
+            position: relative;
+            overflow: hidden;
+            min-height: 260px;
+            padding: 150px 26px 24px;
+            margin-bottom: 24px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 20px;
+            background: #16222f;
+            border: 2px solid var(--blue);
+            border-radius: 15px;
+        }
+        .advent-banner::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: url("ngg.png") center bottom / cover no-repeat;
+            z-index: 0;
+            -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
+            mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
+            pointer-events: none;
+        }
+        .advent-banner::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                to bottom,
+                rgba(22, 34, 47, 0.05) 10%,
+                rgba(22, 34, 47, 0.55) 65%,
+                rgba(22, 34, 47, 0.96) 100%
+            );
+            z-index: 1;
+            pointer-events: none;
+        }
+        .advent-banner > * { position: relative; z-index: 2; }
+
+        .btn {
+            background: var(--lime);
+            color: #0f1318;
+            border: none;
+            padding: 11px 20px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+        }
+        .btn:hover { background: #9ae622; transform: translateY(-1px); }
+        .btn-secondary { background: var(--bg-hover); color: var(--text); border: 1px solid var(--border); }
+        .btn-secondary:hover { border-color: var(--lime); }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 22px;
+            margin-bottom: 20px;
+        }
+        .quote-box {
+            background: rgba(56, 189, 248, 0.08);
+            border-left: 4px solid var(--blue);
+            padding: 16px 20px;
+            border-radius: 0 12px 12px 0;
+            margin: 18px 0;
+            font-size: 15px;
+        }
+        .checklist { list-style: none; margin-top: 10px; }
+        .checklist li { margin-bottom: 8px; }
+        .checklist li.strike { text-decoration: line-through; color: var(--text-muted); }
+
+        .book-closed {
+            background: linear-gradient(145deg, #25161a 0%, #18221c 100%);
+            border: 2px dashed var(--lime-dark);
+            border-radius: 16px;
+            padding: 28px;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.25s;
+            margin: 18px 0;
+        }
+        .book-closed:hover {
+            border-color: var(--lime);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(132, 204, 22, 0.12);
+        }
+        .book-opened {
+            display: none;
+            background: #131820;
+            border: 1px solid var(--lime-dark);
+            border-radius: 16px;
+            padding: 24px;
+            margin: 18px 0;
+        }
+        .book-opened.active { display: block; animation: fadeIn 0.3s ease; }
+        .tome-block { margin-bottom: 32px; padding-bottom: 24px; border-bottom: 1px dashed var(--border); }
+        .tome-block:last-of-type { border-bottom: none; margin-bottom: 12px; }
+        .tome-title {
+            color: var(--lime);
+            font-size: 18px;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .album-grid-asymmetric {
+            display: grid;
+            grid-template-columns: 1fr 1.6fr;
+            gap: 16px;
+            align-items: stretch;
+        }
+        .album-col-left { display: flex; flex-direction: column; gap: 16px; }
+        .album-grid-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        @media (max-width: 720px) {
+            .album-grid-asymmetric, .album-grid-2col { grid-template-columns: 1fr; }
+        }
+
+        .photo-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+            cursor: zoom-in;
+            transition: 0.2s;
+            display: flex;
+            flex-direction: column;
+        }
+        .photo-card:hover { border-color: var(--lime); transform: scale(1.01); }
+        .photo-card img {
+            width: 100%; height: 100%; min-height: 170px; object-fit: cover;
+            display: block; background: #0c0f14;
+        }
+        .photo-caption {
+            padding: 8px 12px; font-size: 13px; color: var(--text-muted);
+            text-align: center; background: var(--bg-card);
+        }
+
+        .advent-layout, .wiki-layout {
+            display: grid; grid-template-columns: 1fr 290px; gap: 24px;
+        }
+        @media (max-width: 850px) {
+            .advent-layout, .wiki-layout { grid-template-columns: 1fr; }
+        }
+
+        .days-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+            gap: 16px;
+        }
+        .day-box {
+            position: relative;
+            background: var(--bg-card);
+            border: 2px solid var(--border);
+            border-radius: 16px;
+            padding: 14px 10px 10px;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.25s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 175px;
+            overflow: hidden;
+        }
+        .gift-img-wrap {
+            position: relative;
+            width: 96px;
+            height: 96px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 8px;
+        }
+        .gift-img-wrap img {
+            width: 100%; height: 100%; object-fit: contain; display: block;
+            transition: transform 0.25s ease, filter 0.25s ease;
+        }
+        .day-box.open { border-color: rgba(132, 204, 22, 0.55); background: linear-gradient(180deg, #18222c 0%, #131922 100%); }
+        .day-box.open:hover {
+            border-color: var(--lime); transform: translateY(-4px);
+            box-shadow: 0 10px 24px rgba(132, 204, 22, 0.18);
+        }
+        .day-box.open:hover .gift-img-wrap img { transform: scale(1.08) rotate(-3deg); }
+        .day-box.done { border-color: var(--lime); background: rgba(132, 204, 22, 0.1); }
+        .day-box.done .gift-img-wrap img { filter: drop-shadow(0 0 10px rgba(132, 204, 22, 0.35)); }
+        .day-box.locked { opacity: 0.65; cursor: not-allowed; }
+        .day-box.locked .gift-img-wrap img { filter: grayscale(0.65) brightness(0.55); }
+
+        .day-num {
+            position: absolute; top: 8px; left: 8px; font-size: 13px; font-weight: 800;
+            color: #fff; background: rgba(15, 19, 24, 0.78);
+            border: 1px solid var(--border); padding: 2px 8px; border-radius: 8px;
+            line-height: 1.3; z-index: 2;
+        }
+        .day-status {
+            margin-top: 8px; font-size: 12px; font-weight: 700;
+            width: 100%; padding: 4px 6px; border-radius: 8px;
+            background: rgba(15, 19, 24, 0.65);
+        }
+        .day-status.done-label { color: var(--lime); }
+        .day-status.open-label { color: var(--gold); }
+        .day-status.locked-label { color: var(--text-muted); }
+
+        .infobox {
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 14px; padding: 18px; height: fit-content;
+        }
+        .infobox h4 {
+            background: var(--bg-hover); padding: 8px 12px; border-radius: 8px;
+            text-align: center; margin-bottom: 12px; color: var(--lime);
+        }
+        .infobox-row {
+            display: flex; justify-content: space-between; padding: 8px 0;
+            border-bottom: 1px solid var(--border); font-size: 13px;
+        }
+        .infobox-row:last-child { border-bottom: none; }
+
+        .season-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+        .season-tab {
+            padding: 8px 16px; border-radius: 8px; background: var(--bg-card);
+            border: 1px solid var(--border); color: var(--text); cursor: pointer; font-weight: 600;
+        }
+        .season-tab.active { background: var(--lime); color: #0f1318; border-color: var(--lime); }
+
+        .modal-bg {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+            z-index: 300; display: none; align-items: center; justify-content: center; padding: 16px;
+        }
+        .modal-bg.open { display: flex; }
+        .modal {
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 16px; max-width: 480px; width: 100%;
+            padding: 24px; position: relative; max-height: 90vh; overflow-y: auto;
+        }
+        .modal-close {
+            position: absolute; top: 16px; right: 16px; background: none;
+            border: none; color: var(--text-muted); font-size: 22px; cursor: pointer;
+        }
+
+        input[type="text"], input[type="password"] {
+            width: 100%; padding: 12px 14px; border-radius: 10px;
+            background: var(--bg); border: 1px solid var(--border);
+            color: #fff; font-size: 15px; margin: 8px 0 14px;
+        }
+        input:focus { outline: none; border-color: var(--lime); }
+
+        .shop-item {
+            border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+            margin-bottom: 12px; display: flex; justify-content: space-between;
+            align-items: center; gap: 12px;
+        }
+        .code-badge {
+            background: #0f1318; border: 1px dashed var(--lime); color: var(--lime);
+            padding: 6px 10px; border-radius: 6px; font-family: monospace;
+            font-weight: 700; display: inline-block; margin-top: 4px;
+        }
+        .tabs-bar {
+            display: flex; gap: 10px; border-bottom: 1px solid var(--border);
+            margin-bottom: 16px; padding-bottom: 10px;
+        }
+
+        .plan-layout {
+            display: flex; align-items: center; justify-content: center;
+            gap: 90px; flex-wrap: wrap; margin-top: 20px; text-align: left;
+        }
+        .plan-image-col {
+            flex: 0 0 auto; display: flex; flex-direction: column;
+            align-items: center; text-align: center;
+        }
+        .plan-image-col img {
+            width: 140px; height: auto; display: block; margin: 0;
+            border-radius: 10px;
+        }
+        .plan-image-caption { font-size: 13px; color: var(--text-muted); line-height: 1.3; }
+        .plan-list-col {
+            flex: 0 1 auto; min-width: 240px; display: flex;
+            flex-direction: column; justify-content: center;
+        }
+        .plan-list-col h3 { font-size: 22px; margin-bottom: 14px; color: #fff; }
+        .plan-check-list {
+            list-style: none; display: flex; flex-direction: column;
+            gap: 12px; font-size: 16px;
+        }
+        .plan-check-list li { display: flex; align-items: center; gap: 10px; }
+        .plan-check-list li.strike { text-decoration: line-through; color: var(--text-muted); }
+        .plan-check-list a { color: #38bdf8; text-decoration: underline; font-weight: 500; }
+
+        .wreath-switch { display: flex; align-items: center; gap: 8px; margin-top: 12px; cursor: pointer; }
+
+        .site-footer {
+            border-top: 1px solid var(--border); background: #070a0e;
+            padding: 38px 20px; margin-top: 40px;
+        }
+        .footer-inner {
+            max-width: 1100px; margin: 0 auto; display: flex;
+            justify-content: space-between; align-items: flex-start; gap: 32px; flex-wrap: wrap;
+        }
+        .footer-left { display: flex; flex-direction: column; gap: 12px; }
+        .footer-logo {
+            display: flex; align-items: center; gap: 10px;
+            font-weight: 800; font-size: 18px; color: #fff; cursor: pointer;
+        }
+        .footer-logo img { width: 28px; height: 28px; border-radius: 6px; object-fit: cover; }
+        .footer-tagline { font-size: 14px; color: var(--text-muted); }
+        .footer-socials { display: flex; align-items: center; gap: 10px; margin-top: 4px; flex-wrap: wrap; }
+        .footer-social-link {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 6px 12px; border-radius: 8px; background: var(--bg-card);
+            border: 2px solid var(--border); color: var(--text-muted);
+            font-size: 13px; font-weight: 600; text-decoration: none; transition: 0.2s;
+        }
+        .footer-social-link:hover { border-color: var(--lime); color: var(--lime); transform: translateY(-1px); }
+        .footer-social-link svg { width: 16px; height: 16px; fill: currentColor; flex-shrink: 0; }
+        .footer-right {
+            display: flex; flex-direction: column; gap: 10px;
+            font-size: 13px; color: var(--text-muted); text-align: right; max-width: 280px;
+        }
+        .footer-contacts-title { color: var(--text); font-weight: 700; font-size: 14px; }
+        .footer-contacts-link { color: var(--blue); text-decoration: none; font-weight: 600; }
+        .footer-contacts-link:hover { text-decoration: underline; }
+        @media (max-width: 640px) { .footer-right { text-align: left; } }
+
+        .shop-header {
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 12px; margin-bottom: 20px;
+        }
+        .shop-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px;
+        }
+        .shop-card {
+            position: relative; background: #131922; border: 1px solid var(--border);
+            border-radius: 12px; overflow: hidden; cursor: pointer; transition: 0.2s;
+            display: flex; flex-direction: column;
+        }
+        .shop-card:hover {
+            border-color: #facc15; transform: translateY(-3px);
+            box-shadow: 0 8px 24px rgba(250, 204, 21, 0.12);
+        }
+        .shop-card-thumb {
+            position: relative; width: 100%; aspect-ratio: 4 / 3;
+            background: #0f141b; display: flex; align-items: center; justify-content: center;
+            overflow: hidden;
+        }
+        .shop-card-thumb img {
+            width: 78%; height: 78%; object-fit: contain; transition: transform 0.2s;
+        }
+        .shop-card:hover .shop-card-thumb img { transform: scale(1.05); }
+        .shop-type-badge {
+            position: absolute; top: 8px; right: 8px; padding: 3px 8px;
+            border-radius: 6px; font-size: 11px; font-weight: 800;
+            text-transform: uppercase; letter-spacing: 0.5px;
+            background: rgba(15, 19, 24, 0.88); border: 1px solid var(--border);
+            color: #facc15; display: inline-flex; align-items: center; gap: 4px;
+        }
+        .shop-type-badge.type-merch { color: #fb923c; border-color: rgba(251, 146, 60, 0.5); }
+        .shop-type-badge.type-ui { color: #38bdf8; border-color: rgba(56, 189, 248, 0.5); }
+        .shop-card-meta {
+            padding: 12px 14px; display: flex; justify-content: space-between;
+            align-items: center; gap: 8px; border-top: 1px solid var(--border); background: #161d27;
+        }
+        .shop-card-name { font-weight: 700; font-size: 15px; color: #facc15; }
+        .shop-card-price {
+            font-weight: 800; font-size: 15px; color: #facc15;
+            display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+        }
+
+        .shop-drawer-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+            z-index: 400; opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+        }
+        .shop-drawer-overlay.open { opacity: 1; pointer-events: auto; }
+        .shop-drawer {
+            position: fixed; top: 0; right: -100vw; width: 100%; max-width: 860px;
+            height: 100vh; background: #121820; border-left: 1px solid var(--border);
+            z-index: 401; padding: 28px 24px; overflow-y: auto;
+            transition: right 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+            display: flex; flex-direction: column; gap: 20px;
+        }
+        .shop-drawer.open { right: 0; }
+        .shop-drawer-close {
+            align-self: flex-end; background: var(--bg-hover); border: 1px solid var(--border);
+            color: var(--text); width: 36px; height: 36px; border-radius: 8px;
+            cursor: pointer; font-size: 18px;
+        }
+        .shop-detail-layout {
+            display: grid; grid-template-columns: 1fr 1.1fr; gap: 28px; align-items: start;
+        }
+        @media (max-width: 520px) { .shop-detail-layout { grid-template-columns: 1fr; } }
+        .shop-detail-img-box {
+            background: #0d1219; border: 1px solid var(--border); border-radius: 12px;
+            padding: 14px; display: flex; align-items: center; justify-content: center;
+            aspect-ratio: 1 / 1; width: 100%; max-width: 340px; justify-self: center;
+        }
+        .shop-detail-img-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
+        .shop-detail-info { display: flex; flex-direction: column; gap: 12px; }
+        .shop-detail-title-row {
+            display: flex; justify-content: space-between; align-items: center;
+            gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 10px;
+        }
+        .shop-detail-name { font-size: 20px; font-weight: 800; color: #facc15; }
+        .shop-detail-price {
+            font-size: 20px; font-weight: 800; color: #facc15;
+            display: inline-flex; align-items: center; gap: 5px;
+        }
+        .shop-detail-type { color: #facc15; font-size: 14px; font-weight: 600; line-height: 1.45; }
+        .shop-detail-desc-label { color: #facc15; font-size: 14px; font-weight: 700; margin-top: 4px; }
+        .shop-detail-desc {
+            color: var(--text-muted); font-size: 14px; line-height: 1.5;
+            background: #0e131a; border: 1px solid var(--border); border-radius: 8px;
+            padding: 10px 12px;
+        }
+        .shop-buy-btn {
+            margin-top: 8px; width: 100%; padding: 13px 18px;
+            background: transparent; border: 2px solid #22c55e; color: #22c55e;
+            font-weight: 800; font-size: 16px; border-radius: 8px; cursor: pointer; transition: 0.2s;
+        }
+        .shop-buy-btn:hover {
+            background: rgba(34, 197, 94, 0.14); color: #4ade80; border-color: #4ade80;
+        }
+        .shop-buy-result { margin-top: 10px; font-size: 14px; }
+
+        .snow-ico {
+            display: inline-block; width: 18px; height: 18px; object-fit: contain;
+            vertical-align: -3px; margin: 0 2px; image-rendering: pixelated;
+        }
+
+        #snow-canvas {
+            position: fixed; inset: 0; width: 100vw; height: 100vh;
+            pointer-events: none; z-index: 50;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="header-left">
+        <button class="burger-btn" onclick="toggleDrawer()"><span></span><span></span><span></span></button>
+        <div class="logo" onclick="showPage('home')">
+            <img src="beb.png" alt="Иконка" style="width: 32px; height: 32px; border-radius: 6px; object-fit: cover;"/>
+            ЛаймКрафт <span>Hub</span>
+        </div>
+    </div>
+    <div class="user-pill" onclick="handleUserClick()">
+        <div class="avatar-box" style="width:34px; height:34px;">
+            <img id="header-avatar" src="beb.png" alt="Avatar" style="border-radius:8px;"/>
+            <img src="gg.png" class="avatar-wreath" alt=""/>
+        </div>
+        <div class="user-pill-info">
+            <span class="user-pill-name" id="header-nick">Войти в профиль</span>
+            <span class="user-pill-bal" id="header-bal">Нажми для входа</span>
+        </div>
+    </div>
+</header>
+
+<div class="drawer-overlay" id="drawer-overlay" onclick="toggleDrawer()"></div>
+<nav class="drawer" id="drawer">
+    <div class="drawer-header">
+        <strong>Навигация</strong>
+        <button style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;" onclick="toggleDrawer()">✕</button>
+    </div>
+    <div class="nav-item" onclick="showPage('home')">❄️ Hub</div>
+    <div class="nav-item" onclick="showPage('advent')">
+        <img src="adv.png" alt="" class="nav-ico"/>
+        <span>Лаймдвент</span>
+    </div>
+    <div class="nav-item" onclick="showPage('shop')">
+        <img src="pres.png" alt="" class="nav-ico"/>
+        <span>Лавка подарков</span>
+    </div>
+    <div class="nav-group-title">Гайдбук</div>
+    <div class="nav-item" onclick="showPage('info')">Информация</div>
+    <div class="nav-item" onclick="showPage('rules')">Правила</div>
+    <div class="nav-item" onclick="showPage('lore')">Лор</div>
+    <div class="nav-item" onclick="toggleMech()">Механики ▾</div>
+    <div class="nav-sub" id="mech-sub">
+        <div class="nav-item" onclick="showPage('mech-crafts')">Рецепты крафтов</div>
+        <div class="nav-item" onclick="showPage('mech-brew')">Пивоварение</div>
+        <div class="nav-item" onclick="showPage('mech-cmds')">Команды</div>
+    </div>
+</nav>
+
+<div class="page-cover" id="top-cover">
+    <img src="canes.png" alt="Новогодняя обложка"/>
+</div>
+
+<main>
+    <section id="page-home" class="page active">
+        <div class="advent-banner">
+            <div>
+                <h2>🎄 Лаймдвент 2026 уже идёт!</h2>
+                <p>Открывай новогодние боксы с 17 по 31 декабря, выполняй задания по серверу, копи снежкоины ❄️ и
+                    обменивай их на наикрутейшие подарочки и мерч!</p>
+            </div>
+            <button class="btn" onclick="showPage('advent')">Открыть Лаймдвент →</button>
+        </div>
+
+        <div class="card">
+            <h1>❄ ЛаймКрафт Hub</h1>
+            <p style="color:var(--text-muted); margin-top:6px;">В этом мешочке среди подарков вы узнаете нужную
+                информацию о сервере, вспомните историю сезонов и поучаствуете в зимнем ивенте.</p>
+            <div class="plan-layout">
+                <div class="plan-image-col">
+                    <img src="puk.png" alt="У нас тут просто ВО"/>
+                    <div class="plan-image-caption">У нас тут просто ВО</div>
+                </div>
+                <div class="plan-list-col">
+                    <h3>Твой дальнейший план:</h3>
+                    <ul class="plan-check-list">
+                        <li><span>☑️</span> <span>Потыкать тут всё</span></li>
+                        <li><span>☑️</span> <span>Получить вайбик</span></li>
+                        <li class="strike"><span>⬜</span> <span>Найти секретную подсказку кто это написал!?</span></li>
+                        <li><span>⬜</span> <a href="https://t.me/thelimecraft" target="_blank">Вступить к нам в сообщество ↗</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Там, где неба кончается край... RECAP!</h2>
+            <div class="quote-box">
+                «Вот и всё! Неплохой получился 2026: ламповый, драйвовый, местами хардкорный, но точно легендарный. Этот
+                год научил нас держаться вместе, строить, создавать и не бояться любых челленджей. Главное, что мы
+                закрываем эту главу красиво. Конец, но… Как обычно бывает, когда заканчивается одна история, всегда
+                начинается новая…»
+            </div>
+
+            <h2 style="margin-top:24px;">А вспомним как это было!</h2>
+
+            <div class="book-closed" id="album-closed" onclick="toggleAlbum(true)">
+                <div style="font-size:48px; margin-bottom:8px;">📕🎄</div>
+                <h3 style="color:#fff; margin-bottom:6px;">Новогодний фотоальбом</h3>
+                <p style="color:var(--text-muted); font-size:14px; margin-bottom:14px;">Нажми, чтобы раскрыть книгу воспоминаний</p>
+                <span class="btn">📖 Открыть фотоальбом</span>
+            </div>
+
+            <div class="book-opened" id="album-opened">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
+                    <span style="color:var(--lime); font-weight:700;">Новогодний фотоальбом</span>
+                    <button class="btn btn-secondary" style="padding:6px 12px; font-size:13px;" onclick="toggleAlbum(false)">📕 Свернуть</button>
+                </div>
+
+                <div class="tome-block">
+                    <h3 class="tome-title">Том I • А вот..</h3>
+                    <div class="album-grid-asymmetric">
+                        <div class="album-col-left">
+                            <div class="photo-card" onclick="openLightbox(this)">
+                                <img src="photo_2026-12-12_23-27-45.jpg" alt="Тут я был..."/>
+                                <div class="photo-caption">Тут я был...</div>
+                            </div>
+                            <div class="photo-card" onclick="openLightbox(this)">
+                                <img src="photo_2026-12-12_23-27-54.jpg" alt="Здесь не был..."/>
+                                <div class="photo-caption">Здесь не был...</div>
+                            </div>
+                        </div>
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="photo_2026-12-12_23-27-31.jpg" alt="POV любого человека"/>
+                            <div class="photo-caption">POV любого человека: фотография на которой меня нет</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tome-block">
+                    <h3 class="tome-title">Том II • А здесь мы..</h3>
+                    <div class="album-grid-2col">
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="biHw-YyWoBlELMixmriz1iNFwaOF1ezkGBr3-pyK2PqH-z1adhhq-cjirNNg5iBf_nfQAflsNPNygyAkRszU9nA0.jpg" alt="Зачитали рэп"/>
+                            <div class="photo-caption">Зачитали жёсткий рэп с Чудаковым, Пупсенем и Джорджом</div>
+                        </div>
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="-utz43gjAqqMrSz3wxtRbbeYpMkqEmAIrFDahgKqb6qkT-ZIVYb7Hjaue_JF_YWxK-NFBBduAf1eZF-nB89bmLTu.jpg" alt="Философствовали о жизни"/>
+                            <div class="photo-caption">Философствовали о жизни и печ<s>алька</s>енье</div>
+                        </div>
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="UGRhyDZzQe_DpqA-kY5KePbF_b0XEyqMwpLgC5Gfte_qqID-2dXC3pGw3J_uWlzdmwajrhGeuawUDyC1r37NE7lMDLO2KA.jpg" alt="Met new people"/>
+                            <div class="photo-caption">Met new people and discovered A LOT of new things</div>
+                        </div>
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="2026-12-13_00.48.36_4K.png" alt="Боролись за правосудие"/>
+                            <div class="photo-caption">Боролись за правосудие, пока другие были коварны и пытались нам мешать</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tome-block">
+                    <h3 class="tome-title">Том III • Помню как...</h3>
+                    <div class="album-grid-2col">
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="4d.png" alt="333"/>
+                            <div class="photo-caption">Дали отпор большому и огнедышащему эндер-дракону все вместе!</div>
+                        </div>
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="ph7.png" alt="332"/>
+                            <div class="photo-caption">Эксперементировали и пробовали новое!</div>
+                        </div>
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="ph8.png" alt="331"/>
+                            <div class="photo-caption">Иногда просто дурачились</div>
+                        </div>
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="ph1.png" alt="334"/>
+                            <div class="photo-caption">А иногда решали жесткие военные конфликты!</div>
+                        </div>
+                    </div>
+                </div>
+
+
+                <div class="tome-block">
+                    <h3 class="tome-title">Том IV • Легендарнейшие моменты</h3>
+                    <div class="album-grid-asymmetric">
+                        <div class="album-col-left">
+                            <div class="photo-card" onclick="openLightbox(this)">
+                                <img src="2026-09-18_15.50.42.png" alt="1"/>
+                                <div class="photo-caption">⍑ᒷ∷⟍̅ᒲᔑリ совершил ошибку...</div>
+                            </div>
+                            <div class="photo-card" onclick="openLightbox(this)">
+                                <img src="photo_2026-01-31_23-02-04.jpg" alt="2"/>
+                                <div class="photo-caption">Тюрьма, милая тюрьма!</div>
+                            </div>
+                        </div>
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="2026-12-14_00.52.15.png" alt="3"/>
+                            <div class="photo-caption">Главный кадр финала 2026 года</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="text-align:center; margin-top:16px;">
+                    <button class="btn btn-secondary" onclick="toggleAlbum(false)">Круто!</button>
+                </div>
+            </div>
+
+            <div class="quote-box" style="margin-top:22px;">
+                Ну а чтобы не пропустить новый ивент, подпишитесь на канал в <a href="https://t.me/thelimecraft" target="_blank" style="color:var(--blue); font-weight:700;">Telegram!</a>
+            </div>
+            <p style="color:var(--text-muted); margin-top:6px;">Вы еще здесь!? Скорее присоединяйтесь к Новогоднему ЛАЙМдвенту!</p>
+        </div>
+    </section>
+
+    <section id="page-advent" class="page">
+        <h1 style="margin-bottom:6px;">🎄 Лаймдвент (17 – 31 декабря)</h1>
+        <p style="color:var(--text-muted); margin-bottom:22px;">Каждый день открывается новое окошко. Отвечай правильно, чтобы получить снежкоины! ❄️</p>
+        <div class="advent-layout">
+            <div class="days-grid" id="days-grid"></div>
+            <aside class="card" style="height:fit-content;">
+                <div style="display:flex; align-items:center; gap:12px; margin-bottom:16px;">
+                    <div class="avatar-box" style="width:48px; height:48px;">
+                        <img id="side-avatar" src="ccat2.png" style="border-radius:10px;"/>
+                        <img src="gg.png" class="avatar-wreath" alt=""/>
+                    </div>
+                    <div>
+                        <div style="font-weight:700; font-size:16px;" id="side-nick">Гость</div>
+                        <div style="color:var(--lime); font-weight:700;" id="side-bal">Баланс: 0 ❄️</div>
+                    </div>
+                </div>
+                <p style="font-size:15px; color:var(--text-muted); margin-bottom:16px;">За прохождение заданий в Лаймдвенте ты накапливаешь снежкоины!</p>
+                <p style="font-size:13px; color:var(--text-muted); margin-bottom:16px;">Больше снежкоинов - больше подарков!</p>
+                <button class="btn" style="width:100%; justify-content:center;" onclick="showPage('shop')">Лавка подарков</button>
+            </aside>
+        </div>
+    </section>
+
+    <section id="page-info" class="page">
+        <div class="wiki-layout">
+            <div class="card welcome-card">
+                <h2>Добро пожаловать на ЛаймКрафт! 💕</h2>
+                <p>Здравствуй, друг! Мы очень рады, что ты заглянул-а к нам! &lt;3</p>
+                <p>ЛаймКрафт – сервер по игре Minecraft, где собрались самые классные ребята, самая классная атмосфера!</p>
+                <p>Каждый день – новая история, новая загадка: скалк захватил мир!? червяки приглашают нас в грязевую ванну?! кто-то сжёг спавн!!!?? К Мы стараемся делать историю проработанной и интересной, творим на полную!</p>
+                <p> ☺</p>
+                <img src="fsf.png" alt="Информация о ЛаймКрафт" class="welcome-banner-img"/>
+                <h3 style="margin-top:24px;">Как зайти?</h3>
+                <ol style="margin:12px 0 0 20px; color:var(--text-muted);">
+                    <li>Запусти Minecraft Java Edition (подходит лицензия и пиратка).</li>
+                    <li>Добавь сервер по IP: <span class="code-badge">limecraft.mcpe.network</span></li>
+                </ol>
+            </div>
+            <div class="infobox">
+                <img src="sky.png" alt="Информация о ЛаймКрафт" width="250" class="welcome-banner-img"/>
+                <div class="infobox-row"><span>IP адрес</span><strong>limecraft.mcpe.network</strong></div>
+                <div class="infobox-row"><span>Версия</span><strong>1.21.6 Java</strong></div>
+                <div class="infobox-row"><span>Зовем в гости?</span><strong>Канешна!</strong></div>
+                <div class="infobox-row"><span>Фото скайблока</span><a href="https://vk.ru/album-214513735_310533548" target="_blank" style="color:var(--blue);">VK Альбом ↗</a></div>
+            </div>
+        </div>
+    </section>
+
+    <section id="page-shop" class="page">
+        <div class="shop-header">
+            <div>
+                <h1 style="margin-bottom:4px; display:flex; align-items:center; gap:10px;">
+                    <img src="pres.png" alt="" class="nav-ico" style="width:28px; height:28px;"/>
+                    Лавка подарков
+                </h1>
+                <p style="color:var(--text-muted); font-size:14px;">Трать снежкоины на аксессуары, мерч и украшения интерфейса.</p>
+            </div>
+            <div class="code-badge" style="margin-top:0; font-size:14px;">
+                Баланс: <span id="shop-balance">0</span> ❄️
+            </div>
+        </div>
+        <div class="shop-grid" id="shop-grid"></div>
+    </section>
+
+    <section id="page-rules" class="page">
+        <div class="card">
+            <h1>Правила сервера</h1>
+            <ul style="margin:14px 0 0 20px; line-height:1.9;">
+                <li>пишутся</li>
+            </ul>
+        </div>
+    </section>
+
+    <section id="page-lore" class="page">
+        <h1 style="margin-bottom:14px;">Хронология и Лор</h1>
+        <div class="season-tabs">
+            <button class="season-tab active" onclick="selectSeason(1, this)">1-й сезон</button>
+            <button class="season-tab" onclick="selectSeason(2, this)">2-й сезон</button>
+            <button class="season-tab" onclick="selectSeason(3, this)">3-й сезон</button>
+            <button class="season-tab" onclick="selectSeason(4, this)">Скайблок</button>
+        </div>
+        <div class="wiki-layout">
+            <div class="card" id="season-content"></div>
+            <div class="infobox" id="season-infobox"></div>
+        </div>
+        <h2>Вики</h2>
+        <p>Ищем добровольцев, кто поможет написать лор сервера!</p>
+    </section>
+
+    <section id="page-mech-crafts" class="page">
+        <div class="card"><h1>Предметы</h1><p style="color:var(--text-muted);margin-top:10px;">делается</p></div>
+    </section>
+    <section id="page-mech-brew" class="page">
+        <div class="card"><h1>🍺 Пивоварение</h1><p style="color:var(--text-muted);margin-top:10px;">пока что есть книжка <code>/brewbook</code></p></div>
+    </section>
+    <section id="page-mech-cmds" class="page">
+        <div class="card"><h1>Команды</h1><p style="color:var(--text-muted);margin-top:10px;">делается</p></div>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <div class="footer-inner">
+        <div class="footer-left">
+            <div class="footer-logo" onclick="showPage('home')">
+                <img src="beb.png" alt="ЛаймКрафт"/>
+                <span>ЛаймКрафт</span>
+            </div>
+            <div class="footer-tagline">Made <s>in China</s> with love</div>
+            <div class="footer-socials">
+                <a href="https://vk.ru/wafflon4y" target="_blank" class="footer-social-link" title="VK">
+                    <svg viewBox="0 0 24 24"><path d="M13.16 17.5c-5.02 0-7.89-3.44-8.01-9.16h2.52c.08 4.2 1.94 5.98 3.4 6.35V8.34h2.37v3.63c1.45-.16 2.98-1.81 3.49-3.63h2.37c-.39 2.25-2.04 3.9-3.21 4.58 1.17.55 3.05 2 3.77 4.58h-2.61c-.56-1.75-1.97-3.1-3.83-3.29v3.29h-.26z"/></svg>
+                    VK
+                </a>
+                <a href="https://t.me/thelimecraft" target="_blank" class="footer-social-link" title="Telegram">
+                    <svg viewBox="0 0 24 24"><path d="M21.5 4.5L2.9 11.7c-1.3.5-1.3 1.2-.2 1.5l4.8 1.5 1.8 5.5c.2.6.4.8 1 .8.5 0 .7-.2 1-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.2-.5-1.8-1.7-1.4zM8.9 14.7l8.9-5.6c.4-.2.8-.1.5.1l-7.2 6.5-.3 3.1-1.9-4.1z"/></svg>
+                    Telegram
+                </a>
+                <a href="https://discord.gg/wZgZWwTZYF" target="_blank" class="footer-social-link" title="Discord">
+                    <svg viewBox="0 0 24 24"><path d="M19.27 5.33A16.6 16.6 0 0015.1 4c-.18.32-.39.75-.53 1.09a15.4 15.4 0 00-5.14 0A10.6 10.6 0 008.9 4a16.5 16.5 0 00-4.17 1.33C2.15 9.47 1.43 13.5 1.79 17.48A16.7 16.7 0 006.9 20c.41-.56.78-1.15 1.09-1.77a10.8 10.8 0 01-1.71-.82c.14-.1.28-.21.41-.32 3.3 1.53 6.88 1.53 10.14 0 .14.11.27.22.41.32-.54.32-1.12.6-1.72.82.31.62.68 1.21 1.09 1.77a16.6 16.6 0 005.12-2.52c.42-4.61-.72-8.61-3.36-12.15zM8.68 15.07c-.99 0-1.8-.91-1.8-2.03s.79-2.04 1.8-2.04c1.02 0 1.82.92 1.8 2.04 0 1.12-.79 2.03-1.8 2.03zm6.64 0c-.99 0-1.8-.91-1.8-2.03s.79-2.04 1.8-2.04c1.02 0 1.82.92 1.8 2.04 0 1.12-.78 2.03-1.8 2.03z"/></svg>
+                    Discord
+                </a>
+            </div>
+        </div>
+        <div class="footer-right">
+            <div>Не связано с Mojang и Microsoft.</div>
+            <div>
+                <div class="footer-contacts-title">Контакты</div>
+                <a href="https://t.me/dam1rkagd" target="_blank" class="footer-contacts-link">dam1rka</a>
+            </div>
+        </div>
+    </div>
+</footer>
+
+<div class="modal-bg" id="auth-modal">
+    <div class="modal">
+        <button class="modal-close" onclick="closeModal('auth-modal')">✕</button>
+        <div style="display:flex; align-items:center; gap:14px; margin-bottom:16px;">
+            <div class="avatar-box" style="width:56px; height:56px;">
+                <img id="login-preview-avatar" src="ccat2.png" style="border-radius:12px; border:1px solid var(--border);"/>
+                <img src="gg.png" class="avatar-wreath" alt=""/>
+            </div>
+            <div>
+                <h3 style="margin:0;">Вход в ЛаймКрафт Hub</h3>
+                <p style="font-size:13px; color:var(--text-muted);">Введи свой ник и придумай пароль</p>
+            </div>
+        </div>
+        <label style="font-size:13px; color:var(--text-muted);">Игровой никнейм</label>
+        <input type="text" id="login-nick" placeholder="ПопкаПират228" oninput="previewHead(this.value)"/>
+        <label style="font-size:13px; color:var(--text-muted);">Пароль</label>
+        <input type="password" id="login-pin" maxlength="8" placeholder="qwerty123"/>
+        <p id="auth-error" style="color:#f87171; font-size:13px; margin-bottom:10px;"></p>
+        <button class="btn" style="width:100%; justify-content:center;" onclick="loginUser()">Войти / Создать профиль</button>
+    </div>
+</div>
+
+<div class="modal-bg" id="task-modal">
+    <div class="modal">
+        <button class="modal-close" onclick="closeModal('task-modal')">✕</button>
+        <span style="color:var(--lime); font-weight:700; font-size:13px;" id="task-day-label">17 декабря</span>
+        <h2 id="task-title" style="margin:4px 0 12px;">Заголовок задания</h2>
+        <p id="task-question" style="margin-bottom:14px; white-space:pre-line;"></p>
+        <img id="task-image" src="" style="display:none; width:100%; border-radius:10px; margin-bottom:14px; border:1px solid var(--border);"/>
+        <a id="task-file" href="#" target="_blank" class="btn btn-secondary" style="display:none; margin-bottom:14px;">📎 Скачать файл задания</a>
+        <div id="task-answer-block">
+            <input type="text" id="task-answer-input" placeholder="Введи ответ сюда..."/>
+            <button class="btn" style="width:100%; justify-content:center;" onclick="sendAnswer()">Ответить (+<span id="task-reward">10</span> ❄️)</button>
+        </div>
+        <p id="task-feedback" style="margin-top:12px; font-weight:600; font-size:14px;"></p>
+    </div>
+</div>
+
+<div class="modal-bg" id="profile-modal">
+    <div class="modal" style="max-width:540px;">
+        <button class="modal-close" onclick="closeModal('profile-modal')">✕</button>
+        <div style="display:flex; align-items:center; gap:14px; margin-bottom:16px;">
+            <div class="avatar-box" style="width:60px; height:60px;">
+                <img id="prof-avatar" src="ccat2.png" style="border-radius:12px; border:1px solid var(--lime);"/>
+                <img src="gg.png" class="avatar-wreath" alt=""/>
+            </div>
+            <div>
+                <h3 id="prof-nick">Никнейм</h3>
+                <div style="color:var(--lime); font-weight:700;">Баланс: <span id="prof-bal">0</span> ❄️</div>
+            </div>
+        </div>
+        <div class="tabs-bar">
+            <button class="season-tab active" id="tab-btn-codes" onclick="switchProfileTab('codes')">Мои коды</button>
+            <button class="season-tab" id="tab-btn-skin" onclick="switchProfileTab('skin')">Профиль</button>
+        </div>
+        <div id="prof-tab-codes">
+            <div id="my-codes-list" style="font-size:14px; color:var(--text-muted);">Загрузка...</div>
+        </div>
+        <div id="prof-tab-skin" style="display:none;">
+            <p style="font-size:13px; color:var(--text-muted); margin-bottom:12px;">
+                Загрузи файл своего Minecraft-скина (<code>.png</code> 64×64) — сайт сам вырежет голову с учётом шапки. Или загрузи любую картинку. Если ты лицензионный игрок и хочешь вернуть голову из Minecraft — жми кнопку ниже.
+            </p>
+            <input type="file" accept="image/png,image/jpeg,image/webp" onchange="handleSkinUpload(event)" style="color:var(--text);"/>
+            <p id="skin-status" style="font-size:13px; color:var(--lime); margin-top:10px;"></p>
+            <button class="btn btn-secondary" style="margin-top:10px; width:100%; justify-content:center;" onclick="refreshAvatarFromMc()">
+                🔄 Обновить скин из Minecraft
+            </button>
+            <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border);">
+                <label class="wreath-switch" style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:14px;">
+                    <input type="checkbox" id="toggle-wreath" onchange="setWreath(this.checked)">
+                    <span id="wreath-label">🎄 Надеть новогодний венок на аватарку</span>
+                </label>
+            </div>
+        </div>
+        <div style="margin-top:20px; border-top:1px solid var(--border); padding-top:12px; text-align:right;">
+            <button class="btn btn-secondary" onclick="logoutUser()">Выйти из аккаунта</button>
+        </div>
+    </div>
+</div>
+
+<div class="shop-drawer-overlay" id="shop-drawer-overlay" onclick="closeShopItem()"></div>
+<aside class="shop-drawer" id="shop-drawer">
+    <button class="shop-drawer-close" onclick="closeShopItem()">✕</button>
+    <div class="shop-detail-layout">
+        <div class="shop-detail-img-box">
+            <img id="shop-detail-img" src="" alt="Товар"/>
+        </div>
+        <div class="shop-detail-info">
+            <div class="shop-detail-title-row">
+                <span class="shop-detail-name" id="shop-detail-name">венок</span>
+                <span class="shop-detail-price"><span id="shop-detail-price">30</span> ❄️</span>
+            </div>
+            <div class="shop-detail-type" id="shop-detail-type">тип: аксессуар</div>
+            <div class="shop-detail-desc-label">Описание:</div>
+            <div class="shop-detail-desc" id="shop-detail-desc">Описание товара...</div>
+            <button class="shop-buy-btn" id="shop-buy-btn" onclick="buyShopItem()">Купить</button>
+            <div class="shop-buy-result" id="shop-buy-result"></div>
+        </div>
+    </div>
+</aside>
+
+<div class="modal-bg" id="lightbox-modal" onclick="closeModal('lightbox-modal')">
+    <div style="max-width:90vw; max-height:90vh; text-align:center;" onclick="event.stopPropagation()">
+        <img id="lightbox-img" src="" style="max-width:100%; max-height:80vh; border-radius:12px; border:1px solid var(--lime);"/>
+        <p id="lightbox-cap" style="color:#fff; margin-top:10px; font-size:15px;"></p>
+    </div>
+</div>
+
+<canvas id="snow-canvas"></canvas>
+
+<script>
+    const SUPABASE_URL = "https://cexmplciidrwrnnpalrj.supabase.co";
+    const SUPABASE_KEY = "sb_publishable__eDB6Fgynff6VUMgYzkteg_WN7OO7PY";
+
+    const GIFT_CLOSED_IMG = "giftcl.png";
+    const GIFT_OPEN_IMG = "giftop.png";
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let currentUser = JSON.parse(localStorage.getItem("lc_user") || "null");
+    let tasksCache = [];
+    let completedDays = [];
+    let activeTaskDay = null;
+    let activeShopItem = null;
+    let ownedWreath = localStorage.getItem("lime_wreath_owned") === "1";
+    let previewTimer = null;
+
+    const SHOP_ITEMS = [
+        {
+            id: "wreath",
+            name: "Рождественский Ободок",
+            price: 15,
+            type: "accessory",
+            typeLabel: "Украшение аватара",
+            badge: "Accessory",
+            desc: "Когда-то эти рога пренадлежали самому шустрому оленю из банды Санты Клауса, но теперь они тут и будут скрашивать ваши дни!",
+            img: "gg.png"
+        },
+        {
+            id: "santa_hat",
+            name: "Палитра «Долька Мандаринки»",
+            price: 20,
+            type: "ui",
+            typeLabel: "Стилизация ника",
+            badge: "Style",
+            desc: "Только с голоду не перепутайте реальный мандарин и ваш ник!",
+            img: "gr1.png"
+        },
+        {
+            id: "candy_cane",
+            name: "Палитра «Под Омелой»",
+            price: 20,
+            type: "ui",
+            typeLabel: "Стилизация ника",
+            badge: "Style",
+            desc: "А если вы окажетесь вдвоем?",
+            img: "gr2.png"
+        },
+        {
+            id: "merch_blob",
+            name: "Новогодняя открытка «Санта-Гаст»",
+            price: 100,
+            type: "merch",
+            typeLabel: "Мерч",
+            badge: "МЕРЧ",
+            desc: "Реальная открытка, которую можно потрогать в руках. Подробности после покупки",
+            img: "fsf.png"
+        },
+        {
+            id: "star",
+            name: "Бэйдж «Звезда»",
+            price: 75,
+            type: "ui",
+            typeLabel: "Бэйджик",
+            badge: "Style",
+            desc: "Жёлтая звёздочка перед вашим ником будет освещать вам путь!",
+            img: "star12.png"
+        },
+        {
+            id: "tree2",
+            name: "Откроется позже",
+            price: 999,
+            type: "merch",
+            typeLabel: "???",
+            badge: "Скоро",
+            desc: "Неизвестно..",
+            img: "vop.png",
+            soon: true
+        }
+    ];
+
+    const SEASONS_DATA = {
+        1: {
+            title: "ЛаймКрафт: Начало истории",
+            dates: "16.11.2022 - 20.07.2023",
+            version: "1.18.2 - 1.19.2",
+            desc: "(не) Самый первый сервер. Огромные постройки, эксперименты, новые знакомства и зарождение традиций сервера.",
+            saveUrl: "https://mega.nz/file/8rdjTTYb#Hlq9KNtpVmAz33XIMAWNFrSLZcLoB_G84GMruFJjDPk",
+            photosUrl: "https://vk.ru/album-214513735_294406657"
+        },
+        2: {
+            title: "ЛаймКрафт 2: Вишневый сад",
+            dates: "28.08.2023 - 05.02.2024",
+            version: "1.20",
+            desc: "Масштабные проекты на спавне, первые крупные ивенты и сюжетные ветки.",
+            saveUrl: "https://mega.nz/file/pzk2FIzJ#HoC0zQff6ddF_e4UQQnZLdl09z3XPchrv3ivl9rNuig",
+            photosUrl: "https://vk.ru/album-214513735_295609252"
+        },
+        3: {
+            title: "ЛаймКрафт 3: Пески Времени",
+            dates: "15.06.2024 - ???",
+            version: "1.20.1 - 1.21.1",
+            desc: "Кажется на 3 сезоне нас ожидает что-то старое? Что-то, что таит в себе загадку и некую надежду на то что всё обойдется?..\n",
+            saveUrl: "Готовится",
+            photosUrl: "https://vk.ru/album-214513735_303126852"
+        },
+        4: {
+            title: "ЛаймКрафт: Скайблок",
+            dates: "ПРЯМ ЩАС ИДЁТ",
+            version: "1.21.6",
+            desc: "Чтоооо??? Скайблок???",
+            saveUrl: "",
+            photosUrl: "https://vk.ru/album-214513735_310533548"
+        }
+    };
+
+    /* ===== Запуск сразу, без ожидания картинок ===== */
+    function initApp() {
+        updateUserUI();
+        selectSeason(1, document.querySelector(".season-tab"));
+        renderShopGrid();
+
+        const savedPage = localStorage.getItem("lc_page") || "home";
+        showPage(savedPage);
+
+        if (localStorage.getItem("lc_album_open") === "true") {
+            toggleAlbum(true);
+        }
+
+        document.querySelectorAll('.photo-card img').forEach(img => {
+            img.loading = 'lazy';
+            img.decoding = 'async';
+        });
+
+        if (currentUser) {
+            updateWreathUI();
+            loadWreathOwnership();
+        } else {
+            ownedWreath = false;
+            localStorage.removeItem("lime_wreath_owned");
+            updateWreathUI();
+            applyWreath(false);
+        }
+
+        loadAdventData();
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initApp);
+    } else {
+        initApp();
+    }
+
+    function toggleAlbum(open) {
+        document.getElementById("album-closed").style.display = open ? "none" : "block";
+        document.getElementById("album-opened").classList.toggle("active", open);
+        localStorage.setItem("lc_album_open", open ? "true" : "false");
+    }
+
+    function openLightbox(cardEl) {
+        const img = cardEl.querySelector("img");
+        const cap = cardEl.querySelector(".photo-caption");
+        document.getElementById("lightbox-img").src = img.src;
+        document.getElementById("lightbox-cap").innerText = cap ? cap.innerText : "";
+        openModal("lightbox-modal");
+    }
+
+    function toggleDrawer() {
+        document.getElementById("drawer").classList.toggle("open");
+        document.getElementById("drawer-overlay").classList.toggle("open");
+    }
+
+    function toggleMech() {
+        document.getElementById("mech-sub").classList.toggle("open");
+    }
+
+    function showPage(pageId) {
+        let target = document.getElementById("page-" + pageId);
+        if (!target) {
+            pageId = "home";
+            target = document.getElementById("page-home");
+        }
+        document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+        target.classList.add("active");
+        document.getElementById("top-cover").style.display = (pageId === "home") ? "block" : "none";
+        if (document.getElementById("drawer").classList.contains("open")) toggleDrawer();
+        localStorage.setItem("lc_page", pageId);
+        if (pageId === "shop") updateShopBalanceUI();
+        window.scrollTo(0, 0);
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add("open"); }
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+    function selectSeason(num, btn) {
+        document.querySelectorAll(".season-tabs .season-tab").forEach(b => b.classList.remove("active"));
+        if (btn) btn.classList.add("active");
+        const s = SEASONS_DATA[num];
+        document.getElementById("season-content").innerHTML = `
+        <h2>${s.title}</h2>
+        <p style="margin:14px 0; color:var(--text-muted);">${s.desc}</p>
+        <h3 style="margin-top:22px;">Архив</h3>
+        <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:12px;">
+          ${s.saveUrl ? `<a href="${s.saveUrl}" target="_blank" class="btn">💾 Скачать сейв карты</a>` : `<span style="color:var(--text-muted);font-size:14px;">Сезон ещё идёт!</span>`}
+          ${s.photosUrl ? `<a href="${s.photosUrl}" target="_blank" class="btn btn-secondary">📸 Фотоальбом</a>` : ``}
+        </div>`;
+        document.getElementById("season-infobox").innerHTML = `
+        <h4>Сезон #${num}</h4>
+        <div class="infobox-row"><span>Период</span><strong>${s.dates}</strong></div>
+        <div class="infobox-row"><span>Версия</span><strong>${s.version}</strong></div>
+        <div class="infobox-row"><span>Статус</span><strong>${num === 4 ? 'Идёт сейчас' : 'Завершён'}</strong></div>`;
+    }
+
+    function setAvatarSafe(id, url) {
+        const img = document.getElementById(id);
+        if (!img) return;
+        img.onerror = () => {
+            img.onerror = null;
+            img.src = "ccat2.png";
+        };
+        img.src = url;
+    }
+
+    function previewHead(nick) {
+        clearTimeout(previewTimer);
+        const clean = nick.trim();
+        if (clean.length < 3) {
+            setAvatarSafe("login-preview-avatar", "ccat2.png");
+            return;
+        }
+        previewTimer = setTimeout(() => {
+            setAvatarSafe(
+                "login-preview-avatar",
+                `https://mc-heads.net/avatar/${encodeURIComponent(clean)}/64`
+            );
+        }, 450);
+    }
+
+    function getAvatarUrl(user, bustCache = false) {
+        if (!user) return "ccat2.png";
+        if (user.avatar_url) return user.avatar_url;
+        const base = `https://mc-heads.net/avatar/${encodeURIComponent(user.nickname)}/64`;
+        return bustCache ? `${base}?t=${Date.now()}` : base;
+    }
+
+    function updateUserUI() {
+        const av = getAvatarUrl(currentUser);
+        setAvatarSafe("header-avatar", av);
+        setAvatarSafe("side-avatar", av);
+        if (currentUser) {
+            document.getElementById("header-nick").innerText = currentUser.nickname;
+            document.getElementById("header-bal").innerText = `Баланс: ${currentUser.balance} ❄️`;
+            document.getElementById("side-nick").innerText = currentUser.nickname;
+            document.getElementById("side-bal").innerText = `Баланс: ${currentUser.balance} ❄️`;
+        } else {
+            document.getElementById("header-nick").innerText = "Войти в профиль";
+            document.getElementById("header-bal").innerText = "Нажми для входа";
+            document.getElementById("side-nick").innerText = "Гость";
+            document.getElementById("side-bal").innerText = "Войди, чтобы копить ❄️";
+        }
+        updateShopBalanceUI();
+    }
+
+    function handleUserClick() {
+        if (!currentUser) {
+            openModal("auth-modal");
+        } else {
+            setAvatarSafe("prof-avatar", getAvatarUrl(currentUser));
+            document.getElementById("prof-nick").innerText = currentUser.nickname;
+            document.getElementById("prof-bal").innerText = currentUser.balance;
+            switchProfileTab("codes");
+            openModal("profile-modal");
+            loadWreathOwnership();
+        }
+    }
+
+    async function loginUser() {
+        const nick = document.getElementById("login-nick").value.trim();
+        const pin = document.getElementById("login-pin").value.trim();
+        const errEl = document.getElementById("auth-error");
+        errEl.innerText = "";
+        if (nick.length < 3 || pin.length < 4) {
+            errEl.innerText = "Введи ник и пароль";
+            return;
+        }
+        const {data, error} = await sb.rpc("auth_user", {p_nick: nick, p_pin: pin});
+        if (error || !data) {
+            errEl.innerText = "Ошибка соединения с базой.";
+            return;
+        }
+        if (data.status === "wrong_pin") {
+            errEl.innerText = "Неверный пароль для этого ника!";
+        } else {
+            currentUser = {...data.user, pin};
+            localStorage.setItem("lc_user", JSON.stringify(currentUser));
+            await loadWreathOwnership();
+            updateUserUI();
+            closeModal("auth-modal");
+            await loadAdventData();
+        }
+    }
+
+    function logoutUser() {
+        currentUser = null;
+        localStorage.removeItem("lc_user");
+        localStorage.removeItem("lime_wreath_owned");
+        localStorage.removeItem("lime_wreath");
+        tasksCache = [];
+        completedDays = [];
+        ownedWreath = false;
+        updateWreathUI();
+        applyWreath(false);
+        updateUserUI();
+        closeModal("profile-modal");
+        renderDaysGrid();
+        loadAdventData();
+    }
+
+    function handleSkinUpload(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            const img = new Image();
+            img.onload = async function () {
+                const canvas = document.createElement("canvas");
+                canvas.width = 64;
+                canvas.height = 64;
+                const ctx = canvas.getContext("2d");
+                ctx.imageSmoothingEnabled = false;
+                if (img.width === 64 && (img.height === 64 || img.height === 32)) {
+                    ctx.drawImage(img, 8, 8, 8, 8, 0, 0, 64, 64);
+                    ctx.drawImage(img, 40, 8, 8, 8, 0, 0, 64, 64);
+                } else {
+                    ctx.drawImage(img, 0, 0, 64, 64);
+                }
+                const base64 = canvas.toDataURL("image/png");
+                await sb.rpc("update_avatar", {p_nick: currentUser.nickname, p_pin: currentUser.pin, p_avatar: base64});
+                currentUser.avatar_url = base64;
+                localStorage.setItem("lc_user", JSON.stringify(currentUser));
+                updateUserUI();
+                setAvatarSafe("prof-avatar", base64);
+                document.getElementById("skin-status").innerText = "✅ Голова скина обновлена!";
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    async function refreshAvatarFromMc() {
+        if (!currentUser) return;
+        const statusEl = document.getElementById("skin-status");
+        statusEl.style.color = "var(--text-muted)";
+        statusEl.innerText = "Обновляем...";
+
+        const {data, error} = await sb.rpc("reset_avatar", {
+            p_nick: currentUser.nickname,
+            p_pin: currentUser.pin
+        });
+
+        if (error || !data || data.status !== "ok") {
+            statusEl.style.color = "#f87171";
+            statusEl.innerText = "Не удалось обновить (проверь SQL reset_avatar).";
+            return;
+        }
+
+        currentUser.avatar_url = null;
+        localStorage.setItem("lc_user", JSON.stringify(currentUser));
+
+        const freshUrl = getAvatarUrl(currentUser, true);
+        setAvatarSafe("header-avatar", freshUrl);
+        setAvatarSafe("side-avatar", freshUrl);
+        setAvatarSafe("prof-avatar", freshUrl);
+
+        statusEl.style.color = "var(--lime)";
+        statusEl.innerText = "✅ Аватарка обновлена из Minecraft";
+    }
+
+    async function loadAdventData() {
+        const nick = currentUser ? currentUser.nickname : "";
+        const {data, error} = await sb.rpc("get_available_tasks", {p_nick: nick});
+        if (error || !data) {
+            console.error("get_available_tasks error:", error);
+            tasksCache = [];
+            completedDays = [];
+            renderDaysGrid();
+            return;
+        }
+        tasksCache = data.tasks || [];
+        completedDays = data.completed_days || [];
+        renderDaysGrid();
+    }
+
+    function renderDaysGrid() {
+        const grid = document.getElementById("days-grid");
+        if (!grid) return;
+        grid.innerHTML = "";
+
+        for (let d = 17; d <= 31; d++) {
+            const task = tasksCache.find(t => t.day === d);
+            const isDone = completedDays.includes(d);
+            const box = document.createElement("div");
+
+            if (task) {
+                const maxAttempts = task.max_attempts || 5;
+                const attemptsUsed = task.attempts_used || 0;
+                const attemptsLeft = Math.max(0, maxAttempts - attemptsUsed);
+
+                if (isDone) {
+                    box.className = "day-box done";
+                    box.innerHTML = `
+                        <span class="day-num">${d} дек</span>
+                        <div class="gift-img-wrap">
+                            <img src="${GIFT_OPEN_IMG}" alt="Открытый подарок"/>
+                        </div>
+                        <div class="day-status done-label">✅ Открыто</div>
+                    `;
+                    box.onclick = () => openTaskModal(task, isDone);
+                } else if (attemptsLeft <= 0) {
+                    box.className = "day-box locked";
+                    box.innerHTML = `
+                        <span class="day-num">${d} дек</span>
+                        <div class="gift-img-wrap">
+                            <img src="${GIFT_CLOSED_IMG}" alt="Попытки кончились"/>
+                        </div>
+                        <div class="day-status locked-label">❌ Попытки кончились</div>
+                    `;
+                    box.onclick = () => openTaskModal(task, false);
+                } else {
+                    box.className = "day-box open";
+                    const attemptsBadge = attemptsUsed > 0
+                        ? `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">Попыток: ${attemptsLeft}/${maxAttempts}</div>`
+                        : "";
+                    box.innerHTML = `
+                        <span class="day-num">${d} дек</span>
+                        <div class="gift-img-wrap">
+                            <img src="${GIFT_CLOSED_IMG}" alt="Закрытый подарок"/>
+                        </div>
+                        <div class="day-status open-label">🎁 +${task.reward} ❄️</div>
+                        ${attemptsBadge}
+                    `;
+                    box.onclick = () => openTaskModal(task, isDone);
+                }
+            } else {
+                box.className = "day-box locked";
+                box.innerHTML = `
+                    <span class="day-num">${d} дек</span>
+                    <div class="gift-img-wrap">
+                        <img src="${GIFT_CLOSED_IMG}" alt="Закрытый подарок"/>
+                    </div>
+                    <div class="day-status locked-label">🔒 Закрыто</div>
+                `;
+            }
+            grid.appendChild(box);
+        }
+        replaceSnowflakes(grid);
+    }
+
+    function openTaskModal(task, isDone) {
+        if (!currentUser) {
+            openModal("auth-modal");
+            return;
+        }
+        activeTaskDay = task.day;
+
+        const maxAttempts = task.max_attempts || 5;
+        const attemptsUsed = task.attempts_used || 0;
+        const attemptsLeft = Math.max(0, maxAttempts - attemptsUsed);
+        const noAttempts = !isDone && attemptsLeft <= 0;
+
+        const labelEl = document.getElementById("task-day-label");
+        if (isDone) {
+            labelEl.innerText = `${task.day} декабря • Выполнено`;
+        } else if (noAttempts) {
+            labelEl.innerText = `${task.day} декабря • Попытки закончились`;
+        } else {
+            labelEl.innerText = `${task.day} декабря • Награда: ${task.reward} ❄️ • Попыток: ${attemptsLeft}/${maxAttempts}`;
+        }
+
+        document.getElementById("task-title").innerText = task.title;
+        document.getElementById("task-question").innerText = task.question;
+        document.getElementById("task-reward").innerText = task.reward;
+        document.getElementById("task-feedback").innerText = "";
+        document.getElementById("task-answer-input").value = "";
+
+        const imgEl = document.getElementById("task-image");
+        if (task.image_url) {
+            imgEl.src = task.image_url;
+            imgEl.style.display = "block";
+        } else {
+            imgEl.style.display = "none";
+        }
+
+        const fileEl = document.getElementById("task-file");
+        if (task.file_url) {
+            fileEl.href = task.file_url;
+            fileEl.innerText = "📎 " + (task.file_name || "Скачать файл задания");
+            fileEl.style.display = "inline-flex";
+        } else {
+            fileEl.style.display = "none";
+        }
+
+        const answerBlock = document.getElementById("task-answer-block");
+        const feedback = document.getElementById("task-feedback");
+
+        if (isDone) {
+            answerBlock.style.display = "none";
+            feedback.style.color = "var(--lime)";
+            feedback.innerText = "✅ Ты уже решил это задание и получил снежкоины!";
+        } else if (noAttempts) {
+            answerBlock.style.display = "none";
+            feedback.style.color = "#f87171";
+            feedback.innerText = "❌ Попытки закончились! Этот день больше недоступен.";
+        } else {
+            answerBlock.style.display = "block";
+            feedback.innerText = "";
+        }
+
+        openModal("task-modal");
+        replaceSnowflakes(document.getElementById("task-modal"));
+    }
+
+    async function sendAnswer() {
+        const ans = document.getElementById("task-answer-input").value.trim();
+        const fb = document.getElementById("task-feedback");
+        if (!ans) return;
+
+        const {data, error} = await sb.rpc("submit_answer", {
+            p_nick: currentUser.nickname,
+            p_pin: currentUser.pin,
+            p_day: activeTaskDay,
+            p_answer: ans
+        });
+
+        if (error || !data) {
+            fb.style.color = "#f87171";
+            fb.innerText = "Ошибка соединения.";
+            return;
+        }
+
+        if (data.status === "correct") {
+            currentUser.balance = data.balance;
+            localStorage.setItem("lc_user", JSON.stringify(currentUser));
+            updateUserUI();
+            fb.style.color = "var(--lime)";
+            fb.innerText = `🎉 Верно! Тебе начислено +${data.reward} ❄️`;
+            document.getElementById("task-answer-block").style.display = "none";
+            await loadAdventData();
+        } else {
+            if (typeof data.attempts_left === "number") {
+                const cached = tasksCache.find(t => t.day === activeTaskDay);
+                if (cached) {
+                    cached.attempts_used = (cached.max_attempts || 5) - data.attempts_left;
+                }
+                if (data.attempts_left <= 0) {
+                    document.getElementById("task-answer-block").style.display = "none";
+                    document.getElementById("task-day-label").innerText = `${activeTaskDay} декабря • Попытки закончились`;
+                } else if (cached) {
+                    document.getElementById("task-day-label").innerText =
+                        `${activeTaskDay} декабря • Награда: ${cached.reward} ❄️ • Попыток: ${data.attempts_left}/${cached.max_attempts || 5}`;
+                }
+                renderDaysGrid();
+            }
+            fb.style.color = "#f87171";
+            fb.innerText = data.msg || "Неверный ответ!";
+            replaceSnowflakes(fb);
+        }
+    }
+
+    function switchProfileTab(tab) {
+        ["codes", "skin"].forEach(t => {
+            document.getElementById("prof-tab-" + t).style.display = (t === tab) ? "block" : "none";
+            document.getElementById("tab-btn-" + t).classList.toggle("active", t === tab);
+        });
+        if (tab === "codes") loadMyCodes();
+    }
+
+    /* ===== Логика магазина ===== */
+    function updateShopBalanceUI() {
+        const balEl = document.getElementById("shop-balance");
+        if (!balEl) return;
+        balEl.innerText = currentUser ? currentUser.balance : 0;
+    }
+
+    function renderShopGrid() {
+        const grid = document.getElementById("shop-grid");
+        if (!grid) return;
+
+        grid.innerHTML = SHOP_ITEMS.map(item => {
+            const badgeClass =
+                item.type === "merch" ? "type-merch" :
+                item.type === "ui" ? "type-ui" : "type-accessory";
+            const fallback = "beb.png";
+            return `
+                <div class="shop-card" onclick="openShopItem('${item.id}')">
+                    <div class="shop-card-thumb">
+                        <img src="${item.img}" alt="${item.name}" onerror="this.onerror=null;this.src='${fallback}';" />
+                        <span class="shop-type-badge ${badgeClass}">${item.badge}</span>
+                    </div>
+                    <div class="shop-card-meta">
+                        <span class="shop-card-name">${item.name}</span>
+                        <span class="shop-card-price">${item.price} ❄️</span>
+                    </div>
+                </div>
+            `;
+        }).join("");
+
+        updateShopBalanceUI();
+        replaceSnowflakes(grid);
+    }
+
+    function openShopItem(id) {
+        const item = SHOP_ITEMS.find(i => i.id === id);
+        if (!item) return;
+        activeShopItem = item;
+
+        const imgEl = document.getElementById("shop-detail-img");
+        imgEl.onerror = function () {
+            this.onerror = null;
+            this.src = "beb.png";
+        };
+        imgEl.src = item.img;
+
+        document.getElementById("shop-detail-name").innerText = item.name;
+        document.getElementById("shop-detail-price").innerText = item.price;
+        document.getElementById("shop-detail-type").innerText = `Тип: ${item.typeLabel}`;
+        document.getElementById("shop-detail-desc").innerText = item.desc;
+        document.getElementById("shop-buy-result").innerHTML = "";
+
+        const buyBtn = document.getElementById("shop-buy-btn");
+        if (item.soon) {
+            buyBtn.disabled = true;
+            buyBtn.style.opacity = "0.5";
+            buyBtn.style.cursor = "not-allowed";
+            buyBtn.innerText = "Скоро";
+        } else {
+            buyBtn.disabled = false;
+            buyBtn.style.opacity = "";
+            buyBtn.style.cursor = "pointer";
+            buyBtn.innerText = "Купить";
+        }
+
+        replaceSnowflakes(document.getElementById("shop-drawer"));
+
+        document.getElementById("shop-drawer-overlay").classList.add("open");
+        document.getElementById("shop-drawer").classList.add("open");
+    }
+
+    function closeShopItem() {
+        document.getElementById("shop-drawer-overlay").classList.remove("open");
+        document.getElementById("shop-drawer").classList.remove("open");
+    }
+
+    async function buyShopItem() {
+        if (!currentUser) {
+            closeShopItem();
+            openModal("auth-modal");
+            return;
+        }
+        if (!activeShopItem) return;
+        if (activeShopItem.soon) return;
+
+        const resEl = document.getElementById("shop-buy-result");
+        resEl.innerHTML = "Обработка покупки...";
+
+        const {data, error} = await sb.rpc("buy_item_safe", {
+            p_nick: currentUser.nickname,
+            p_pin: currentUser.pin,
+            p_item_id: activeShopItem.id
+        });
+
+        if (error || !data) {
+            resEl.innerHTML = `<span style="color:#f87171;">Ошибка соединения с базой.</span>`;
+            return;
+        }
+
+        if (data.status === "ok") {
+            currentUser.balance = data.balance;
+            localStorage.setItem("lc_user", JSON.stringify(currentUser));
+            updateUserUI();
+            updateShopBalanceUI();
+
+            if (activeShopItem.id === "wreath") {
+                ownedWreath = true;
+                localStorage.setItem("lime_wreath", "1");
+                localStorage.setItem("lime_wreath_owned", "1");
+                updateWreathUI();
+            }
+
+            resEl.innerHTML = `
+                <div style="color:#4ade80;">✅ Куплено! Введи на сервере: <span class="code-badge">/code ${data.code}</span></div>
+            `;
+            replaceSnowflakes(resEl);
+        } else {
+            resEl.innerHTML = `<span style="color:#f87171;">${data.msg || "Недостаточно снежкоинов!"}</span>`;
+        }
+    }
+
+    async function loadMyCodes() {
+        const listEl = document.getElementById("my-codes-list");
+        const {data, error} = await sb.rpc("get_my_codes", {p_nick: currentUser.nickname, p_pin: currentUser.pin});
+        if (error || !data || data.length === 0) {
+            listEl.innerText = "У тебя пока нет купленных наград.";
+            return;
+        }
+        listEl.innerHTML = data.map(item => {
+            const shopItem = SHOP_ITEMS.find(s => s.id === item.item_id);
+            const label = shopItem ? `✨ ${shopItem.name}` : "✨ Награда";
+            return `
+            <div style="padding:10px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+              <span>${label}</span>
+              <span class="code-badge">${item.code}</span>
+            </div>`;
+        }).join("");
+        replaceSnowflakes(listEl);
+    }
+
+    /* ===== Венок (только для купивших) ===== */
+    function applyWreath(isEnabled) {
+        document.querySelectorAll('.avatar-wreath').forEach(wreath => {
+            wreath.style.display = isEnabled ? 'block' : 'none';
+        });
+    }
+
+    function setWreath(isEnabled) {
+        if (!ownedWreath) isEnabled = false;
+        localStorage.setItem('lime_wreath', isEnabled ? '1' : '0');
+        applyWreath(isEnabled);
+    }
+
+    async function loadWreathOwnership() {
+        if (!currentUser) {
+            ownedWreath = false;
+            localStorage.removeItem("lime_wreath_owned");
+            updateWreathUI();
+            return;
+        }
+        const {data, error} = await sb.rpc("get_my_codes", {
+            p_nick: currentUser.nickname,
+            p_pin: currentUser.pin
+        });
+        ownedWreath = (!error && Array.isArray(data))
+            ? data.some(item => item.item_id === "wreath")
+            : false;
+        localStorage.setItem("lime_wreath_owned", ownedWreath ? "1" : "0");
+        updateWreathUI();
+    }
+
+    function updateWreathUI() {
+        const checkbox = document.getElementById("toggle-wreath");
+        const label = document.getElementById("wreath-label");
+        if (!checkbox || !label) return;
+
+        if (ownedWreath) {
+            checkbox.disabled = false;
+            label.innerText = "🎄 Надеть новогодний венок на аватарку";
+            const saved = localStorage.getItem("lime_wreath");
+            const isEnabled = saved === null ? true : saved === "1";
+            checkbox.checked = isEnabled;
+            applyWreath(isEnabled);
+        } else {
+            checkbox.disabled = true;
+            checkbox.checked = false;
+            label.innerHTML = '🔒 Венок не куплен — доступно в <a href="#" onclick="closeModal(\'profile-modal\'); showPage(\'shop\'); return false;" style="color:var(--blue);">Лавке подарков</a>';
+            applyWreath(false);
+        }
+    }
+
+    /* ===== Снежкоины ===== */
+    let snowReplaceTimer = null;
+    let isReplacingSnow = false;
+
+    function replaceSnowflakes(root = document.body) {
+        if (!root || isReplacingSnow) return;
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+            acceptNode(node) {
+                if (!node.nodeValue.includes('❄️')) return NodeFilter.FILTER_REJECT;
+                const parent = node.parentElement;
+                if (!parent) return NodeFilter.FILTER_REJECT;
+                if (['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT'].includes(parent.tagName)) {
+                    return NodeFilter.FILTER_REJECT;
+                }
+                return NodeFilter.FILTER_ACCEPT;
+            }
+        });
+
+        const nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        if (!nodes.length) return;
+
+        isReplacingSnow = true;
+        nodes.forEach(node => {
+            const parts = node.nodeValue.split('❄️');
+            if (parts.length === 1) return;
+
+            const frag = document.createDocumentFragment();
+            parts.forEach((part, i) => {
+                if (part) frag.appendChild(document.createTextNode(part));
+                if (i < parts.length - 1) {
+                    const img = document.createElement('img');
+                    img.src = 'snowcoin.png';
+                    img.alt = '❄️';
+                    img.className = 'snow-ico';
+                    frag.appendChild(img);
+                }
+            });
+            node.parentNode.replaceChild(frag, node);
+        });
+        isReplacingSnow = false;
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        replaceSnowflakes();
+        const observer = new MutationObserver(() => {
+            if (isReplacingSnow || snowReplaceTimer) return;
+            snowReplaceTimer = setTimeout(() => {
+                snowReplaceTimer = null;
+                replaceSnowflakes();
+            }, 150);
+        });
+        observer.observe(document.body, {childList: true, subtree: true});
+    });
+
+    // ===== Падающий снег =====
+    (function initSnow() {
+        const canvas = document.getElementById('snow-canvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+
+        let width, height;
+        let flakes = [];
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+
+        const COUNT = Math.min(110, Math.max(55, Math.floor(width / 10)));
+
+        function createFlake(initial = false) {
+            const radius = Math.random() * 2.7 + 1.2;
+            return {
+                x: Math.random() * width,
+                y: initial ? Math.random() * height : -radius * 2 - Math.random() * 60,
+                r: radius,
+                vy: radius * 0.35 + Math.random() * 0.45,
+                vx: (Math.random() - 0.5) * 0.35,
+                alpha: Math.random() * 0.45 + 0.35,
+                fadeDelay: Math.random() * 255 + 60,
+                fadeSpeed: Math.random() * 0.005 + 0.004,
+                age: 0,
+                sway: Math.random() * Math.PI * 2,
+                swaySpeed: Math.random() * 0.02 + 0.01
+            };
+        }
+
+        for (let i = 0; i < COUNT; i++) flakes.push(createFlake(true));
+
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+            for (let i = 0; i < flakes.length; i++) {
+                const f = flakes[i];
+                f.age++;
+                f.sway += f.swaySpeed;
+                f.y += f.vy;
+                f.x += f.vx + Math.sin(f.sway) * 0.25;
+
+                if (f.age > f.fadeDelay) f.alpha -= f.fadeSpeed;
+
+                if (f.alpha <= 0 || f.y - f.r > height || f.x < -20 || f.x > width + 20) {
+                    flakes[i] = createFlake(false);
+                    continue;
+                }
+
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0, f.alpha)})`;
+                ctx.fill();
+            }
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+    })();
+</script>
+</body>
+</html>

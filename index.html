@@ -1003,17 +1003,17 @@
         </div>
         <div id="prof-tab-skin" style="display:none;">
             <p style="font-size:13px; color:var(--text-muted); margin-bottom:12px;">
-                Загрузи файл своего Minecraft-скина (<code>.png</code> 64×64) — сайт сам вырежет голову с учётом шапки. Или загрузи любую картинку. Если ты лицензионный игрок и хочешь вернуть голову из Minecraft — жми кнопку ниже.
+                 Коли играешь на пиратке и голова не отображается, то загрузи свою аватарку!
             </p>
             <input type="file" accept="image/png,image/jpeg,image/webp" onchange="handleSkinUpload(event)" style="color:var(--text);"/>
             <p id="skin-status" style="font-size:13px; color:var(--lime); margin-top:10px;"></p>
             <button class="btn btn-secondary" style="margin-top:10px; width:100%; justify-content:center;" onclick="refreshAvatarFromMc()">
-                🔄 Обновить скин из Minecraft
+                Сбросить аватар
             </button>
             <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border);">
                 <label class="wreath-switch" style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:14px;">
                     <input type="checkbox" id="toggle-wreath" onchange="setWreath(this.checked)">
-                    <span id="wreath-label">🎄 Надеть новогодний венок на аватарку</span>
+                    <span id="wreath-label">🎄 Надеть новогодний ободок на аватарку</span>
                 </label>
             </div>
         </div>
@@ -1808,7 +1808,7 @@
 
         if (ownedWreath) {
             checkbox.disabled = false;
-            label.innerText = "🎄 Надеть новогодний венок на аватарку";
+            label.innerText = "🎄 Надеть новогодний ободок на аватарку";
             const saved = localStorage.getItem("lime_wreath");
             const isEnabled = saved === null ? true : saved === "1";
             checkbox.checked = isEnabled;
@@ -1816,7 +1816,7 @@
         } else {
             checkbox.disabled = true;
             checkbox.checked = false;
-            label.innerHTML = '🔒 Венок не куплен — доступно в <a href="#" onclick="closeModal(\'profile-modal\'); showPage(\'shop\'); return false;" style="color:var(--blue);">Лавке подарков</a>';
+            label.innerHTML = '🔒 Ободок не куплен. Доступен в <a href="#" onclick="closeModal(\'profile-modal\'); showPage(\'shop\'); return false;" style="color:var(--blue);">Лавке подарков</a>';
             applyWreath(false);
         }
     }

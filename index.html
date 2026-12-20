@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>ЛаймКрафт Hub</title>
+    <link rel="icon" href="beb.png"/>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script>
+    <link rel="stylesheet" href="mog.css">
+</head>
+<body>
+
+<header>
+    <div class="header-left">
+        <button class="burger-btn" onclick="toggleDrawer()"><span></span><span></span><span></span></button>
+        <div class="logo" onclick="showPage('home')">
+            <img src="beb.png" alt="Иконка" style="width: 32px; height: 32px; border-radius: 6px; object-fit: cover;"/>
+            ЛаймКрафт <span>Hub</span>
+        </div>
+    </div>
+    <div class="user-pill" onclick="handleUserClick()">
+        <div class="avatar-box" style="width:34px; height:34px;">
+            <img id="header-avatar" src="beb.png" alt="Avatar" style="border-radius:8px;"/>
+            <img src="gg.png" class="avatar-wreath" alt=""/>
+        </div>
+        <div class="user-pill-info">
+            <span class="user-pill-name" id="header-nick">Войти в профиль</span>
+            <span class="user-pill-bal" id="header-bal">Нажми для входа</span>
+        </div>
+    </div>
+</header>
+
+<div class="drawer-overlay" id="drawer-overlay" onclick="toggleDrawer()"></div>
+<nav class="drawer" id="drawer">
+    <div class="drawer-header">
+        <strong>Навигация</strong>
+        <button style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;" onclick="toggleDrawer()">
+            ✕
+        </button>
+    </div>
+    <div class="nav-item" onclick="showPage('home')">❄️ Hub</div>
+    <div class="nav-item" onclick="showPage('advent')">
+        <img src="adv.png" alt="" class="nav-ico"/>
+        <span>Лаймдвент</span>
+    </div>
+    <div class="nav-item" onclick="showPage('shop')">
+        <img src="pres.png" alt="" class="nav-ico"/>
+        <span>Лавка подарков</span>
+    </div>
+    <div class="nav-group-title">Гайдбук</div>
+    <div class="nav-item" onclick="showPage('info')">Информация</div>
+    <div class="nav-item" onclick="showPage('rules')">Правила</div>
+    <div class="nav-item" onclick="showPage('lore')">Лор</div>
+    <div class="nav-item" onclick="toggleMech()">Механики ▾</div>
+    <div class="nav-sub" id="mech-sub">
+        <div class="nav-item" onclick="showPage('mech-crafts')">Рецепты крафтов</div>
+        <div class="nav-item" onclick="showPage('mech-brew')">Пивоварение</div>
+        <div class="nav-item" onclick="showPage('mech-cmds')">Команды</div>
+    </div>
+</nav>
+
+<div class="page-cover" id="top-cover">
+    <img src="canes.png" alt="Новогодняя обложка"/>
+</div>
+
+<main>
+    <section id="page-home" class="page active">
+        <div class="advent-banner">
+            <div>
+                <h2>🎄 Лаймдвент 2026 уже идёт!</h2>
+                <p>Открывай новогодние боксы с 17 по 31 декабря, выполняй задания по серверу, копи снежкоины ❄️ и
+                    обменивай их на наикрутейшие подарочки и мерч!</p>
+            </div>
+            <button class="btn" onclick="showPage('advent')">Открыть Лаймдвент →</button>
+        </div>
+
+        <div class="card">
+            <h1>❄ ЛаймКрафт Hub</h1>
+            <p style="color:var(--text-muted); margin-top:6px;">В этом мешочке среди подарков вы узнаете нужную
+                информацию о сервере, вспомните историю сезонов и поучаствуете в зимнем ивенте.</p>
+            <div class="plan-layout">
+                <div class="plan-image-col">
+                    <img src="puk.png" alt="У нас тут просто ВО"/>
+                    <div class="plan-image-caption">У нас тут просто ВО</div>
+                </div>
+                <div class="plan-list-col">
+                    <h3>Твой дальнейший план:</h3>
+                    <ul class="plan-check-list">
+                        <li><span>☑️</span> <span>Потыкать тут всё</span></li>
+                        <li><span>☑️</span> <span>Получить вайбик</span></li>
+                        <li class="strike"><span>⬜</span> <span>Найти секретную подсказку кто это написал!?</span></li>
+                        <li><span>⬜</span> <a href="https://t.me/thelimecraft" target="_blank">Вступить к нам в
+                            сообщество ↗</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Там, где неба кончается край... RECAP!</h2>
+            <div class="quote-box">
+                «Вот и всё! Неплохой получился 2026: ламповый, драйвовый, местами хардкорный, но точно легендарный. Этот
+                год научил нас держаться вместе, строить, создавать и не бояться любых челленджей. Главное, что мы
+                закрываем эту главу красиво. Конец, но… Как обычно бывает, когда заканчивается одна история, всегда
+                начинается новая…»
+            </div>
+
+            <h2 style="margin-top:24px;">А вспомним как это было!</h2>
+
+            <div class="book-closed" id="album-closed" onclick="toggleAlbum(true)">
+                <div style="font-size:48px; margin-bottom:8px;">📕🎄</div>
+                <h3 style="color:#fff; margin-bottom:6px;">Новогодний фотоальбом</h3>
+                <p style="color:var(--text-muted); font-size:14px; margin-bottom:14px;">Нажми, чтобы раскрыть книгу
+                    воспоминаний</p>
+                <span class="btn">📖 Открыть фотоальбом</span>
+            </div>
+
+            <div class="book-opened" id="album-opened">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
+                    <span style="color:var(--lime); font-weight:700;">Новогодний фотоальбом</span>
+                    <button class="btn btn-secondary" style="padding:6px 12px; font-size:13px;"
+                            onclick="toggleAlbum(false)">Свернуть
+                    </button>
+                </div>
+
+                <div class="tome-block">
+                    <h3 class="tome-title">Том I • А вот..</h3>
+                    <div class="album-grid-asymmetric">
+                        <div class="album-col-left">
+                            <div class="photo-card" onclick="openLightbox(this)">
+                                <img src="photo_2026-12-12_23-27-45.jpg" alt="Тут я был..."/>
+                                <div class="photo-caption">Тут я был...</div>
+                            </div>
+                            <div class="photo-card" onclick="openLightbox(this)">
+                                <img src="photo_2026-12-12_23-27-54.jpg" alt="Здесь не был..."/>
+                                <div class="photo-caption">Здесь не был...</div>
+                            </div>
+                        </div>
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="photo_2026-12-12_23-27-31.jpg" alt="POV любого человека"/>
+                            <div class="photo-caption">POV любого человека: фотография на которой меня нет</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tome-block">
+                    <h3 class="tome-title">Том II • А здесь мы..</h3>
+                    <div class="album-grid-2col">
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="biHw-YyWoBlELMixmriz1iNFwaOF1ezkGBr3-pyK2PqH-z1adhhq-cjirNNg5iBf_nfQAflsNPNygyAkRszU9nA0.jpg"
+                                 alt="Зачитали рэп"/>
+                            <div class="photo-caption">Зачитали жёсткий рэп с Чудаковым, Пупсенем и Джорджом</div>
+                        </div>
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="-utz43gjAqqMrSz3wxtRbbeYpMkqEmAIrFDahgKqb6qkT-ZIVYb7Hjaue_JF_YWxK-NFBBduAf1eZF-nB89bmLTu.jpg"
+                                 alt="Философствовали о жизни"/>
+                            <div class="photo-caption">Философствовали о жизни и печ<s>алька</s>енье</div>
+                        </div>
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="UGRhyDZzQe_DpqA-kY5KePbF_b0XEyqMwpLgC5Gfte_qqID-2dXC3pGw3J_uWlzdmwajrhGeuawUDyC1r37NE7lMDLO2KA.jpg"
+                                 alt="Met new people"/>
+                            <div class="photo-caption">Met new people and discovered A LOT of new things</div>
+                        </div>
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="2026-12-13_00.48.36_4K.png" alt="Боролись за правосудие"/>
+                            <div class="photo-caption">Боролись за правосудие, пока другие были коварны и пытались нам
+                                мешать
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tome-block">
+                    <h3 class="tome-title">Том III • Помню как...</h3>
+                    <div class="album-grid-2col">
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="4d.png" alt="333"/>
+                            <div class="photo-caption">Дали отпор большому и огнедышащему эндер-дракону все вместе!
+                            </div>
+                        </div>
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="ph7.png" alt="332"/>
+                            <div class="photo-caption">Эксперементировали и пробовали новое!</div>
+                        </div>
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="ph8.png" alt="331"/>
+                            <div class="photo-caption">Иногда просто дурачились</div>
+                        </div>
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="ph1.png" alt="334"/>
+                            <div class="photo-caption">А иногда решали жесткие военные конфликты!</div>
+                        </div>
+                    </div>
+                </div>
+
+
+                <div class="tome-block">
+                    <h3 class="tome-title">Том IV • Легендарнейшие моменты</h3>
+                    <div class="album-grid-asymmetric">
+                        <div class="album-col-left">
+                            <div class="photo-card" onclick="openLightbox(this)">
+                                <img src="2026-09-18_15.50.42.png" alt="1"/>
+                                <div class="photo-caption">⍑ᒷ∷⟍̅ᒲᔑリ совершил ошибку...</div>
+                            </div>
+                            <div class="photo-card" onclick="openLightbox(this)">
+                                <img src="photo_2026-01-31_23-02-04.jpg" alt="2"/>
+                                <div class="photo-caption">Тюрьма, милая тюрьма!</div>
+                            </div>
+                        </div>
+                        <div class="photo-card" onclick="openLightbox(this)">
+                            <img src="2026-12-14_00.52.15.png" alt="3"/>
+                            <div class="photo-caption">Главный кадр финала 2026 года</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="text-align:center; margin-top:16px;">
+                    <button class="btn btn-secondary" onclick="toggleAlbum(false)">Круто!</button>
+                </div>
+            </div>
+
+            <div class="quote-box" style="margin-top:22px;">
+                Ну а чтобы не пропустить новый ивент, подпишитесь на канал в <a href="https://t.me/thelimecraft"
+                                                                                target="_blank"
+                                                                                style="color:var(--blue); font-weight:700;">Telegram!</a>
+            </div>
+            <p style="color:var(--text-muted); margin-top:6px;">Вы еще здесь!? Скорее присоединяйтесь к Новогоднему
+                ЛАЙМдвенту!</p>
+        </div>
+    </section>
+
+    <section id="page-advent" class="page">
+        <h1 style="margin-bottom:6px;">🎄 Лаймдвент (17 – 31 декабря)</h1>
+        <p style="color:var(--text-muted); margin-bottom:22px;">Каждый день открывается новое окошко. Отвечай правильно,
+            чтобы получить снежкоины! ❄️</p>
+        <div class="advent-layout">
+            <div class="days-grid" id="days-grid"></div>
+            <aside class="card" style="height:fit-content;">
+                <div style="display:flex; align-items:center; gap:12px; margin-bottom:16px;">
+                    <div class="avatar-box" style="width:48px; height:48px;">
+                        <img id="side-avatar" src="ccat2.png" style="border-radius:10px;"/>
+                        <img src="gg.png" class="avatar-wreath" alt=""/>
+                    </div>
+                    <div>
+                        <div style="font-weight:700; font-size:16px;" id="side-nick">Гость</div>
+                        <div style="color:var(--lime); font-weight:700;" id="side-bal">Баланс: 0 ❄️</div>
+                    </div>
+                </div>
+                <p style="font-size:15px; color:var(--text-muted); margin-bottom:16px;">За прохождение заданий в
+                    Лаймдвенте ты накапливаешь снежкоины!</p>
+                <p style="font-size:13px; color:var(--text-muted); margin-bottom:16px;">Больше снежкоинов - больше
+                    подарков!</p>
+                <button class="btn" style="width:100%; justify-content:center;" onclick="showPage('shop')">Лавка
+                    подарков
+                </button>
+            </aside>
+        </div>
+    </section>
+
+    <section id="page-info" class="page">
+        <div class="wiki-layout">
+            <div class="card welcome-card">
+                <h2>Добро пожаловать на ЛаймКрафт! 💕</h2>
+                <p>Здравствуй, друг! Мы очень рады, что ты заглянул-а к нам! &lt;3</p>
+                <p>ЛаймКрафт – сервер по игре Minecraft, где собрались самые классные ребята, самая классная
+                    атмосфера!</p>
+                <p>Каждый день – новая история, новая загадка: скалк захватил мир!? червяки приглашают нас в грязевую
+                    ванну?! кто-то сжёг спавн!!!?? Мы стараемся делать историю проработанной и интересной, творим на
+                    полную!</p>
+                <p> ☺</p>
+                <img src="fsf.png" alt="Информация о ЛаймКрафт" class="welcome-banner-img"/>
+                <h3 style="margin-top:24px;">Как зайти?</h3>
+                <ol style="margin:12px 0 0 20px; color:var(--text-muted);">
+                    <li>Запусти Minecraft Java Edition (подходит лицензия и пиратка).</li>
+                    <li>Добавь сервер по IP: <span class="code-badge">limecraft.mcpe.network</span></li>
+                </ol>
+            </div>
+            <div class="infobox">
+                <img src="sky.png" alt="Информация о ЛаймКрафт" width="250" class="welcome-banner-img"/>
+                <div class="infobox-row"><span>IP адрес</span><strong>limecraft.mcpe.network</strong></div>
+                <div class="infobox-row"><span>Версия</span><strong>1.21.6 Java</strong></div>
+                <div class="infobox-row"><span>Зовем в гости?</span><strong>Канешна!</strong></div>
+                <div class="infobox-row"><span>Фото скайблока</span><a href="https://vk.ru/album-214513735_310533548"
+                                                                       target="_blank" style="color:var(--blue);">VK
+                    Альбом ↗</a></div>
+            </div>
+        </div>
+    </section>
+
+    <section id="page-shop" class="page">
+        <div class="shop-header">
+            <div>
+                <h1 style="margin-bottom:4px; display:flex; align-items:center; gap:10px;">
+                    <img src="pres.png" alt="" class="nav-ico" style="width:28px; height:28px;"/>
+                    Лавка подарков
+                </h1>
+                <p style="color:var(--text-muted); font-size:14px;">Трать снежкоины на аксессуары, мерч и украшения
+                    интерфейса.</p>
+            </div>
+            <div class="code-badge" style="margin-top:0; font-size:14px;">
+                Баланс: <span id="shop-balance">0</span> ❄️
+            </div>
+        </div>
+        <div class="shop-grid" id="shop-grid"></div>
+    </section>
+
+    <section id="page-rules" class="page">
+        <div class="rules-warning">
+            ⚠️ <strong>Незнание правил не освобождает игрока от ответственности за их нарушение!</strong>
+        </div>
+
+        <div class="card">
+            <h1>Общие правила</h1>
+
+            <div class="photo-card" onclick="openLightbox(this)" style="max-width: 320px; width: 100%; margin: 0 auto;">
+                <img src="ph4.png" alt="2" style="height: 140px; min-height: 0; object-fit: cover;"/>
+                <div class="photo-caption" style="padding: 6px 8px; font-size: 12px;">Процесс суда</div>
+            </div>
+            <ol class="rules-list">
+                <li>Уважайте других игроков. Не оскорбляйте, не тролльте и не провоцируйте конфликты.</li>
+                <li>Запрещено использование читов, модов или любых других программ, которые дают преимущество перед
+                    другими игроками.
+                </li>
+                <li>Не разрушайте и не воруйте чужие постройки. Уважайте труд других игроков. Не вносите изменения в
+                    постройку без разрешения автора.
+                </li>
+                <li>Не создавайте лишний шум или беспорядок на сервере. Соблюдайте общественный порядок.</li>
+                <li>Соблюдайте правила PvP (игрок против игрока). Не убивайте других игроков без их согласия.</li>
+                <li>Запрещено распространение ненормативной лексики и контент, нарушающий законы о защите авторских
+                    прав.
+                </li>
+                <li>Помогайте новым игрокам освоиться на сервере и отвечайте на их вопросы.</li>
+                <li>Соблюдайте указания администрации сервера и следуйте их указаниям.</li>
+                <li>В случае конфликтов или нарушений, обращайтесь к суду для разрешения проблемы.</li>
+                <li>Наслаждайтесь игрой и создавайте уютное и дружелюбное сообщество на сервере!</li>
+            </ol>
+        </div>
+
+        <div class="card">
+            <h2>Правила выдачи чеков</h2>
+            <ol class="rules-list" start="11">
+                <li>Каждому человеку выдаётся ровно один чек! Игрок не имеет права получить чек, если он его получал с
+                    другого аккаунта или если он заключённый. Доставщик тот, кто выдаёт чек.
+                </li>
+            </ol>
+            <div class="rules-subblock">
+                <h3>11.1. Нарушения при выдаче чеков</h3>
+                <p>Если окажется, что игрок, кому был выдан чек, уже получал чек с другого аккаунта, то он обязывается
+                    вернуть все деньги, полученные нелегально, банку.</p>
+                <p>Доставщик, который выдал чек с нарушением, должен извиниться. Если это повторится, то он теряет
+                    должность доставщика.</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Правила употребления алкоголя («углеголь»)</h2>
+            <p class="rules-note">Углеголь — напитки, перечисленные в этом списке: Вино, водка, пиво, ликер, ром, виски,
+                текила, абсент, джин.</p>
+
+            <div class="rules-subblock">
+                <h3>12.1. Употребление</h3>
+                <p>Нельзя употреблять углеголь, если ты наиграл меньше 12 часов.</p>
+                <p><strong>Наказания:</strong></p>
+                <ul class="penalty-list">
+                    <li>1-й раз: штраф 100 зелларов</li>
+                    <li>2-й раз: штраф 200 зелларов</li>
+                    <li>3-й раз: тюрьма на 1 день</li>
+                    <li>4-й раз: тюрьма на 3 дня</li>
+                </ul>
+            </div>
+
+            <div class="rules-subblock">
+                <h3>12.2. Производство</h3>
+                <p>Нельзя производить углеголь без разрешения. Разрешение можно получить у Ярика (Kirrya12YR).</p>
+                <p>Если обнаружится, что игрок производит углеголь без разрешения, то Ярик принимает решение сам (вплоть
+                    до изъятия бизнеса и всех составляющих в пользу Ярика и тюрьмы до смерти).</p>
+            </div>
+
+            <div class="rules-subblock">
+                <h3>12.3. Поведение в общественных местах</h3>
+                <p>Нельзя находиться пьяным в общественных местах: Центральный перекрёсток, здание суда, банк,
+                    территории, защищённые ЛаймНэско.</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>ЛаймНэско: на страже порядка</h2>
+            <p class="rules-note">ЛаймНэско — серверная организация, занимающаяся защитой природы и ландшафта уникальных
+                территорий.</p>
+
+            <div class="rules-subblock">
+                <h3>13.1. Основное правило</h3>
+                <p>Территории, защищённые ЛаймНэско, нельзя разрушать, изменять, улучшать, засорять блоками или портить
+                    в любом другом виде.</p>
+                <p>Наказание зависит от размера ущерба: от восстановления ущерба при маленьком ущербе до тюрьмы на 7
+                    дней при полном уничтожении.</p>
+            </div>
+
+            <div class="album-grid-asymmetric">
+                <div class="album-col-left">
+                    <div class="photo-card" onclick="openLightbox(this)">
+                        <img src="ph0.jpg" alt="1"/>
+                        <div class="photo-caption">Остров Короля Ифритов</div>
+                    </div>
+                    <div class="photo-card" onclick="openLightbox(this)">
+                        <img src="ph6.png" alt="2"/>
+                        <div class="photo-caption">Нулевой Голем</div>
+                    </div>
+                </div>
+                <div class="photo-card" onclick="openLightbox(this)">
+                    <img src="ph2.png" alt="3"/>
+                    <div class="photo-caption">Курорты Сталина</div>
+                </div>
+            </div>
+
+            <div class="rules-subblock">
+                <h3>13.2. Список защищённых территорий</h3>
+                <div class="territory-tags">
+                    <span>Центральный перекрёсток</span>
+                    <span>Нулевой Голем</span>
+                    <span>Острова Правосудия</span>
+                    <span>Острова Испытаний</span>
+                    <span>Незерский Переулок</span>
+                    <span>Фармилка Золота</span>
+                    <span>Земли Огня</span>
+                    <span>Остров Короля Ифритов</span>
+                    <span>Памятник в честь налажиавния поставок курительного бамбука</span>
+                    <span>Чтобы добавить статус вашему объекту обратитесь в суд!</span>
+                </div>
+            </div>
+        </div>
+        <div class="card sculk-card">
+            <div class="rules-warning sculk-warning">
+                <strong>ДОПОЛНЕНИЕ К УК ЛАЙМКРАФТА И К ПРАВИЛАМ ЛАЙМКРАФТ СКАЙБЛОКА №2</strong><br>
+                <span style="font-size:13px;">Новые законы начали работать с 01.08.26!</span>
+            </div>
+
+            <ol class="rules-list" start="14">
+                <li>
+                    <strong>Умышленное распространение скалка:</strong> размещение блоков скалка или другое содействие
+                    их распространению запрещено, не считая статью 14.1, карается соответствующе нанесённому ущербу +
+                    штраф соответствующий количеству размещённых скалк блоков × 5 зелларов. Деньги, полученные этим
+                    образом пойдут на благо общества.
+                    <div class="rules-subblock">
+                        <h3>14.1. Распространение скалка разрешено ИСКЛЮЧИТЕЛЬНО в научных целях и ТОЛЬКО в
+                            лабораториях, что получили серверное разрешение на научные исследования.</h3>
+                    </div>
+                </li>
+                <li style="margin-top:10px;">
+                    <strong>Разрешение на научные исследования</strong> даётся лицам некоммерческой организацией
+                    <strong>ООО "ААА"</strong>, членами которых являются: AmethystSadret, WallSadret, Wafflon4y,
+                    Darik1300. Напишите любому члену организации, пройдите проверку на качество лабораторных условий, и
+                    вы получите разрешение.
+                </li>
+            </ol>
+        </div>
+    </section>
+
+    <section id="page-lore" class="page">
+        <h1 style="margin-bottom:14px;">Хронология и Лор</h1>
+        <div class="season-tabs">
+            <button class="season-tab active" onclick="selectSeason(1, this)">1-й сезон</button>
+            <button class="season-tab" onclick="selectSeason(2, this)">2-й сезон</button>
+            <button class="season-tab" onclick="selectSeason(3, this)">3-й сезон</button>
+            <button class="season-tab" onclick="selectSeason(4, this)">Скайблок</button>
+        </div>
+        <div class="wiki-layout">
+            <div class="card" id="season-content"></div>
+            <div class="infobox" id="season-infobox"></div>
+        </div>
+        <h2>Вики</h2>
+        <p>Ищем добровольцев, кто поможет написать лор сервера!</p>
+    </section>
+
+    <section id="page-mech-crafts" class="page">
+        <h1 style="margin-bottom:10px;">Кастомные предметы</h1>
+
+        <p style="color:var(--text-muted); margin-bottom:22px;">
+            Особые предметы и крафты, доступные на сервере:
+        </p>
+
+        <div class="craft-grid">
+            <div class="craft-card">
+                <div class="craft-img-wrap">
+                    <img src="пупа.png" alt="Лупа" onerror="this.onerror=null;this.src='beb.png';"/>
+                </div>
+                <h3>Лупа</h3>
+                <p>Смотрите, кто украл ваши вещи. Активируется, когда меняешь слот с лупой на другой и возвращаешь
+                    обратно.</p>
+            </div>
+
+            <div class="craft-card">
+                <div class="craft-img-wrap">
+                    <img src="пека.jpg" alt="Печенька с предсказанием" onerror="this.onerror=null;this.src='beb.png';"/>
+                </div>
+                <h3>Печенька с предсказанием</h3>
+                <p>Съешь и узнай, что тебе подготовила судьба!</p>
+            </div>
+
+            <div class="craft-card">
+                <div class="craft-img-wrap">
+                    <img src="рагу2.jpg" alt="Рагу роста" onerror="this.onerror=null;this.src='beb.png';"/>
+                </div>
+                <h3>Рагу роста</h3>
+                <p>При поедании увеличиваешься в размерах.</p>
+            </div>
+
+            <div class="craft-card">
+                <div class="craft-img-wrap">
+                    <img src="рагу1.jpg" alt="Рагу уменьшения" onerror="this.onerror=null;this.src='beb.png';"/>
+                </div>
+                <h3>Рагу уменьшения</h3>
+                <p>При поедании уменьшаешься в размерах.</p>
+            </div>
+
+            <div class="craft-card">
+                <div class="craft-img-wrap">
+                    <img src="lime_a.png" alt="Ключ-карта" onerror="this.onerror=null;this.src='beb.png';"/>
+                </div>
+                <h3>Ключ-карта</h3>
+                <p>Служит для открытия железных люков и дверей. Потенциал данного предмета изучен не до конца.</p>
+            </div>
+        </div>
+    </section>
+    <section id="page-mech-brew" class="page">
+        <div class="card"><h1>🍺 Пивоварение</h1>
+            <p style="color:var(--text-muted);margin-top:10px;">пока что есть книжка <code>/brewbook</code></p></div>
+    </section>
+    <section id="page-mech-cmds" class="page">
+        <div class="card"><h1>Команды</h1>
+            <div class="shop-detail-desc">
+                <h3>Валентинки</h3>
+                <p>Чтобы создать валентинку, вам нужно иметь 15 штук бумаги и написать команду:</p>
+                <p><code>/valentin "ваш текст"</code></p>
+            </div>
+
+            <div class="shop-detail-desc">
+                <h3>Музыкальные пластинки</h3>
+                <p>Команда для создания пластинки:</p>
+                <p><code>/cd create "имя файла.mp3" "имя для пластинки"</code></p>
+                <p>Как работает: нужно держать пластинку в руке</p>
+                <p>"имя файла.mp3" это файл музыки, который загружен на сервер</p>
+                <p>Хотите загрузить свою музыку? Скиньте её в обсуждение в Telegram</p>
+
+            </div>
+            <div class="shop-detail-desc">
+                <h3>Скины</h3>
+                <p><code>/skin url "ссылка на ваш скин" SLIM or WIDE</code></p>
+                <p><code>/skin set "имя учетной записи" SLIM or WIDE</code></p>
+                <p>SLIM для тонкой модели скина</p>
+                <p>WIDE для стандартной широкой модели</p>
+
+            </div>
+            <p>WIP</p>
+        </div>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <div class="footer-inner">
+        <div class="footer-left">
+            <div class="footer-logo" onclick="showPage('home')">
+                <img src="beb.png" alt="ЛаймКрафт"/>
+                <span>ЛаймКрафт</span>
+            </div>
+            <div class="footer-tagline">Made <s>in China</s> with love</div>
+            <div class="footer-socials">
+                <a href="https://vk.ru/wafflon4y" target="_blank" class="footer-social-link" title="VK">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M13.16 17.5c-5.02 0-7.89-3.44-8.01-9.16h2.52c.08 4.2 1.94 5.98 3.4 6.35V8.34h2.37v3.63c1.45-.16 2.98-1.81 3.49-3.63h2.37c-.39 2.25-2.04 3.9-3.21 4.58 1.17.55 3.05 2 3.77 4.58h-2.61c-.56-1.75-1.97-3.1-3.83-3.29v3.29h-.26z"/>
+                    </svg>
+                    VK
+                </a>
+                <a href="https://t.me/thelimecraft" target="_blank" class="footer-social-link" title="Telegram">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M21.5 4.5L2.9 11.7c-1.3.5-1.3 1.2-.2 1.5l4.8 1.5 1.8 5.5c.2.6.4.8 1 .8.5 0 .7-.2 1-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.2-.5-1.8-1.7-1.4zM8.9 14.7l8.9-5.6c.4-.2.8-.1.5.1l-7.2 6.5-.3 3.1-1.9-4.1z"/>
+                    </svg>
+                    Telegram
+                </a>
+                <a href="https://discord.gg/wZgZWwTZYF" target="_blank" class="footer-social-link" title="Discord">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M19.27 5.33A16.6 16.6 0 0015.1 4c-.18.32-.39.75-.53 1.09a15.4 15.4 0 00-5.14 0A10.6 10.6 0 008.9 4a16.5 16.5 0 00-4.17 1.33C2.15 9.47 1.43 13.5 1.79 17.48A16.7 16.7 0 006.9 20c.41-.56.78-1.15 1.09-1.77a10.8 10.8 0 01-1.71-.82c.14-.1.28-.21.41-.32 3.3 1.53 6.88 1.53 10.14 0 .14.11.27.22.41.32-.54.32-1.12.6-1.72.82.31.62.68 1.21 1.09 1.77a16.6 16.6 0 005.12-2.52c.42-4.61-.72-8.61-3.36-12.15zM8.68 15.07c-.99 0-1.8-.91-1.8-2.03s.79-2.04 1.8-2.04c1.02 0 1.82.92 1.8 2.04 0 1.12-.79 2.03-1.8 2.03zm6.64 0c-.99 0-1.8-.91-1.8-2.03s.79-2.04 1.8-2.04c1.02 0 1.82.92 1.8 2.04 0 1.12-.78 2.03-1.8 2.03z"/>
+                    </svg>
+                    Discord
+                </a>
+            </div>
+        </div>
+        <div class="footer-right">
+            <div>Не связано с Mojang и Microsoft.</div>
+            <div>
+                <div class="footer-contacts-title">Контакты</div>
+                <a href="https://t.me/dam1rkagd" target="_blank" class="footer-contacts-link">dam1rka</a>
+            </div>
+        </div>
+    </div>
+</footer>
+
+<div class="modal-bg" id="auth-modal">
+    <div class="modal">
+        <button class="modal-close" onclick="closeModal('auth-modal')">✕</button>
+        <div style="display:flex; align-items:center; gap:14px; margin-bottom:16px;">
+            <div class="avatar-box" style="width:56px; height:56px;">
+                <img id="login-preview-avatar" src="ccat2.png"
+                     style="border-radius:12px; border:1px solid var(--border);"/>
+                <img src="gg.png" class="avatar-wreath" alt=""/>
+            </div>
+            <div>
+                <h3 style="margin:0;">Вход в ЛаймКрафт Hub</h3>
+                <p style="font-size:13px; color:var(--text-muted);">Введи свой ник и придумай пароль</p>
+            </div>
+        </div>
+        <label style="font-size:13px; color:var(--text-muted);">Игровой никнейм</label>
+        <input type="text" id="login-nick" placeholder="ПопкаПират228" oninput="previewHead(this.value)"/>
+        <label style="font-size:13px; color:var(--text-muted);">Пароль</label>
+        <input type="password" id="login-pin" maxlength="8" placeholder="qwerty123"/>
+        <p id="auth-error" style="color:#f87171; font-size:13px; margin-bottom:10px;"></p>
+        <button class="btn" style="width:100%; justify-content:center;" onclick="loginUser()">Войти / Создать профиль
+        </button>
+        <p style="text-align:center; margin-top:12px; font-size:13px;">
+            <a href="#" onclick="openResetModal(); return false;" style="color:var(--blue);">Забыли пароль?</a>
+        </p>
+    </div>
+</div>
+
+
+<div class="modal-bg" id="reset-modal">
+    <div class="modal">
+        <button class="modal-close" onclick="closeModal('reset-modal')">✕</button>
+        <h3 style="margin-bottom:6px;">Сброс пароля</h3>
+        <p style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">
+            Введи ник и почту, привязанную к аккаунту. Мы отправим код на почту.
+        </p>
+
+        <div id="reset-step-1">
+            <label style="font-size:13px; color:var(--text-muted);">Игровой ник</label>
+            <input type="text" id="reset-nick" placeholder="Wafflon4y_"/>
+            <label style="font-size:13px; color:var(--text-muted);">Почта</label>
+            <input type="email" id="reset-email" placeholder="you@example.com"/>
+            <button class="btn" style="width:100%; justify-content:center;" onclick="requestResetCode()">Отправить код
+            </button>
+        </div>
+
+        <div id="reset-step-2" style="display:none;">
+            <label style="font-size:13px; color:var(--text-muted);">Код из письма (6 цифр)</label>
+            <input type="text" id="reset-code" maxlength="6" placeholder="123456"/>
+            <label style="font-size:13px; color:var(--text-muted);">Новый пароль</label>
+            <input type="password" id="reset-new-pin" maxlength="32" placeholder="Новый пароль"/>
+            <button class="btn" style="width:100%; justify-content:center;" onclick="confirmResetCode()">Сменить
+                пароль
+            </button>
+        </div>
+
+        <p id="reset-status" style="margin-top:12px; font-size:13px; font-weight:600;"></p>
+    </div>
+</div>
+
+<div class="modal-bg" id="task-modal">
+    <div class="modal">
+        <button class="modal-close" onclick="closeModal('task-modal')">✕</button>
+        <span style="color:var(--lime); font-weight:700; font-size:13px;" id="task-day-label">17 декабря</span>
+        <h2 id="task-title" style="margin:4px 0 12px;">Заголовок задания</h2>
+        <p id="task-question" style="margin-bottom:14px; white-space:pre-line;"></p>
+        <img id="task-image" src=""
+             style="display:none; width:100%; border-radius:10px; margin-bottom:14px; border:1px solid var(--border);"/>
+        <a id="task-file" href="#" target="_blank" class="btn btn-secondary" style="display:none; margin-bottom:14px;">📎
+            Скачать файл задания</a>
+        <div id="task-answer-block">
+            <input type="text" id="task-answer-input" placeholder="Введи ответ сюда..."/>
+            <button class="btn" style="width:100%; justify-content:center;" onclick="sendAnswer()">Ответить (+<span
+                    id="task-reward">10</span> ❄️)
+            </button>
+        </div>
+        <p id="task-feedback" style="margin-top:12px; font-weight:600; font-size:14px;"></p>
+    </div>
+</div>
+
+<div class="modal-bg" id="profile-modal">
+    <div class="modal" style="max-width:540px;">
+        <button class="modal-close" onclick="closeModal('profile-modal')">✕</button>
+        <div style="display:flex; align-items:center; gap:16px; margin-bottom:12px;">
+            <div class="avatar-box" style="width:64px; height:64px; position:relative;">
+                <img id="prof-avatar" src="ccat2.png" style="border-radius:12px; border:1px solid var(--lime);"/>
+                <img src="gg.png" class="avatar-wreath" alt=""/>
+                <button type="button" class="avatar-corner-btn" onclick="toggleAvatarMenu(event)"
+                        title="Настройки аватарки">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                        <path d="M9 3L7.17 5H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2h-3.17L15 3H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
+                    </svg>
+                </button>
+                <div class="avatar-menu" id="avatar-menu" onclick="event.stopPropagation()">
+                    <div class="avatar-menu-item" onclick="triggerAvatarUpload()">Загрузить аватар</div>
+                    <div class="avatar-menu-item" onclick="doResetAvatar()">Сбросить аватар</div>
+                </div>
+            </div>
+            <div>
+                <h3 id="prof-nick" style="margin:0;">Никнейм</h3>
+                <div style="color:var(--lime); font-weight:700;">Баланс: <span id="prof-bal">0</span> ❄️</div>
+                <p id="skin-status" style="font-size:12px; color:var(--lime); margin-top:4px;"></p>
+            </div>
+        </div>
+        <input type="file" id="avatar-file-input" class="avatar-file-hidden" accept="image/png,image/jpeg,image/webp"
+               onchange="handleSkinUpload(event)"/>
+
+        <div class="tabs-bar">
+            <button class="season-tab active" id="tab-btn-codes" onclick="switchProfileTab('codes')">Мои коды</button>
+            <button class="season-tab" id="tab-btn-skin" onclick="switchProfileTab('skin')">Профиль</button>
+        </div>
+        <div id="prof-tab-codes">
+            <div id="my-codes-list" style="font-size:14px; color:var(--text-muted);">Загрузка...</div>
+        </div>
+        <div id="prof-tab-skin" style="display:none;">
+            <div class="acc-section" id="acc-security">
+                <div class="acc-header" onclick="toggleAcc('acc-security')">
+                    <span>Безопасность</span>
+                    <span class="acc-arrow">›</span>
+                </div>
+                <div class="acc-body">
+                    <div class="sub-acc-title">Почта</div>
+                    <div class="cosmetic-block">
+                        <div style="font-size:14px; font-weight:700; margin-bottom:4px;">Привязать почту к аккаунту
+                        </div>
+                        <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">Нужна, если вы вдруг забудете свой супер сложный пароль, точно не qwerty.</p>
+                        <input type="email" id="profile-email" placeholder="you@example.com"
+                               style="margin-bottom:8px;"/>
+                        <button class="btn btn-secondary" style="width:100%; justify-content:center;"
+                                onclick="saveUserEmail()">
+                            Сохранить почту
+                        </button>
+                        <p id="email-status" style="font-size:13px; color:var(--lime); margin-top:8px;"></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="acc-section" id="acc-personal">
+                <div class="acc-header" onclick="toggleAcc('acc-personal')">
+                    <span>Персонализация</span>
+                    <span class="acc-arrow">›</span>
+                </div>
+                <div class="acc-body">
+                    <div class="sub-acc-title">Косметика</div>
+                    <div class="cosmetic-block">
+                        <label class="wreath-switch"
+                               style="margin-top:0; display:flex; align-items:flex-start; gap:8px; cursor:pointer; font-size:14px;">
+                            <input type="checkbox" id="toggle-wreath" onchange="setWreath(this.checked)"
+                                   style="margin-top:3px;">
+                            <span id="wreath-label">🎄 Надеть новогодний ободок на аватарку</span>
+                        </label>
+                    </div>
+                    <div class="cosmetic-block">
+                        <div style="font-size:14px; font-weight:700; margin-bottom:4px;">Градиент ника на сайте</div>
+                        <div class="grad-list" id="grad-list"></div>
+                    </div>
+                    <div class="cosmetic-block">
+                        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:14px;">
+                            <input type="checkbox" id="toggle-star" onchange="setStarBadge(this.checked)">
+                            <span id="star-label">⭐ Бэйдж «Звезда» перед ником</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div style="margin-top:20px; border-top:1px solid var(--border); padding-top:12px; text-align:right;">
+            <button class="btn btn-secondary" onclick="logoutUser()">Выйти из аккаунта</button>
+        </div>
+    </div>
+</div>
+
+<div class="shop-drawer-overlay" id="shop-drawer-overlay" onclick="closeShopItem()"></div>
+<aside class="shop-drawer" id="shop-drawer">
+    <button class="shop-drawer-close" onclick="closeShopItem()">✕</button>
+    <div class="shop-detail-layout">
+        <div class="shop-detail-img-box">
+            <img id="shop-detail-img" src="" alt="Товар"/>
+        </div>
+        <div class="shop-detail-info">
+            <div class="shop-detail-title-row">
+                <span class="shop-detail-name" id="shop-detail-name">венок</span>
+                <span class="shop-detail-price"><span id="shop-detail-price">30</span> ❄️</span>
+            </div>
+            <div class="shop-detail-type" id="shop-detail-type">тип: аксессуар</div>
+            <div class="shop-detail-desc-label">Описание:</div>
+            <div class="shop-detail-desc" id="shop-detail-desc">Описание товара...</div>
+            <button class="shop-buy-btn" id="shop-buy-btn" onclick="buyShopItem()">Купить</button>
+            <div class="shop-buy-result" id="shop-buy-result"></div>
+        </div>
+    </div>
+</aside>
+
+<div class="modal-bg" id="lightbox-modal" onclick="closeModal('lightbox-modal')">
+    <div style="max-width:90vw; max-height:90vh; text-align:center;" onclick="event.stopPropagation()">
+        <img id="lightbox-img" src=""
+             style="max-width:100%; max-height:80vh; border-radius:12px; border:1px solid var(--lime);"/>
+        <p id="lightbox-cap" style="color:#fff; margin-top:10px; font-size:15px;"></p>
+    </div>
+</div>
+
+<canvas id="snow-canvas"></canvas>
+
+<script src="dapp.js"></script>
+</body>
+</html>

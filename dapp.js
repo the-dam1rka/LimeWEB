@@ -30,11 +30,11 @@ const GRADIENTS = [
 
 const SHOP_ITEMS = [
     { id: "wreath", name: "Рождественский Ободок", price: 15, type: "accessory", typeLabel: "Украшение аватара", badge: "Accessory", desc: "Когда-то эти рога пренадлежали самому шустрому оленю из банды Санты Клауса, но теперь они тут и будут скрашивать ваши дни!", img: "gg.png" },
-    { id: "santa_hat", name: "Палитра «Долька Мандаринки»", price: 20, type: "ui", typeLabel: "Стилизация ника", badge: "Style", desc: "Только с голоду не перепутайте реальный мандарин и ваш ник!", img: "gr1.png" },
-    { id: "candy_cane", name: "Палитра «Под Омелой»", price: 20, type: "ui", typeLabel: "Стилизация ника", badge: "Style", desc: "А если вы окажетесь вдвоем?", img: "gr2.png" },
-    { id: "merch_blob", name: "Новогодняя открытка «Санта-Гаст»", price: 100, type: "merch", typeLabel: "Мерч", badge: "МЕРЧ", desc: "Реальная открытка, которую можно потрогать в руках. Подробности после покупки", img: "fsf.png" },
+    { id: "santa_hat", name: "Палитра «Долька Мандаринки»", price: 40, type: "ui", typeLabel: "Стилизация ника", badge: "Style", desc: "Только с голоду не перепутайте реальный мандарин и ваш ник!", img: "gr1.png" },
+    { id: "candy_cane", name: "Палитра «Под Омелой»", price: 40, type: "ui", typeLabel: "Стилизация ника", badge: "Style", desc: "А если вы окажетесь вдвоем?", img: "gr2.png" },
+    { id: "merch_blob", name: "Новогодняя открытка «Санта-Гаст»", price: 150, type: "merch", typeLabel: "Мерч", badge: "МЕРЧ", desc: "Реальная открытка, которую можно потрогать в руках. Подробности после покупки", img: "fsf.png" },
     { id: "star", name: "Бэйдж «Звезда»", price: 75, type: "ui", typeLabel: "Бэйджик", badge: "Style", desc: "Жёлтая звёздочка перед вашим ником будет освещать вам путь!", img: "star12.png" },
-    { id: "tree2", name: "Откроется позже", price: 999, type: "merch", typeLabel: "???", badge: "Скоро", desc: "Неизвестно..", img: "vop.png", soon: true }
+    { id: "tree2", name: "Откроется позже", price: 999, type: "merch", typeLabel: "???", badge: "Скоро", desc: "(Почти) известно...", img: "vop.png", soon: true }
 ];
 
 const SEASONS_DATA = {

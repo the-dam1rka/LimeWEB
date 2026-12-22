@@ -5,8 +5,35 @@ const GIFT_CLOSED_IMG = "giftcl.png";
 const GIFT_OPEN_IMG = "giftop.png";
 
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-    global: { headers: { apikey: SUPABASE_KEY } }
+    global: {headers: {apikey: SUPABASE_KEY}}
 });
+
+
+const PAGE_TO_SLUG = {
+    "home": "",
+    "advent": "limedvent",
+    "shop": "shop",
+    "info": "info",
+    "rules": "rules",
+    "lore": "lore",
+    "mech-crafts": "mech-crafts",
+    "mech-brew": "mech-brew",
+    "mech-cmds": "mech-cmds"
+};
+
+const SLUG_TO_PAGE = {
+    "": "home",
+    "hub": "home",
+    "limedvent": "advent",
+    "advent": "advent",
+    "shop": "shop",
+    "info": "info",
+    "rules": "rules",
+    "lore": "lore",
+    "mech-crafts": "mech-crafts",
+    "mech-brew": "mech-brew",
+    "mech-cmds": "mech-cmds"
+};
 
 let currentUser = JSON.parse(localStorage.getItem("lc_user") || "null");
 if (currentUser && !currentUser.token) {
@@ -24,31 +51,117 @@ let starBadgeEnabled = localStorage.getItem("lime_star") === "1";
 let previewTimer = null;
 
 const GRADIENTS = [
-    { id: "santa_hat", name: "Палитра «Долька Мандаринки»", css: "nick-grad-santa_hat" },
-    { id: "candy_cane", name: "Палитра «Под Омелой»", css: "nick-grad-candy_cane" }
+    {id: "santa_hat", name: "Палитра «Долька Мандаринки»", css: "nick-grad-santa_hat"},
+    {id: "candy_cane", name: "Палитра «Под Омелой»", css: "nick-grad-candy_cane"}
 ];
 
 const SHOP_ITEMS = [
-    { id: "wreath", name: "Рождественский Ободок", price: 15, type: "accessory", typeLabel: "Украшение аватара", badge: "Accessory", desc: "Когда-то эти рога пренадлежали самому шустрому оленю из банды Санты Клауса, но теперь они тут и будут скрашивать ваши дни!", img: "gg.png" },
-    { id: "santa_hat", name: "Палитра «Долька Мандаринки»", price: 40, type: "ui", typeLabel: "Стилизация ника", badge: "Style", desc: "Только с голоду не перепутайте реальный мандарин и ваш ник!", img: "gr1.png" },
-    { id: "candy_cane", name: "Палитра «Под Омелой»", price: 40, type: "ui", typeLabel: "Стилизация ника", badge: "Style", desc: "А если вы окажетесь вдвоем?", img: "gr2.png" },
-    { id: "merch_blob", name: "Новогодняя открытка «Санта-Гаст»", price: 150, type: "merch", typeLabel: "Мерч", badge: "МЕРЧ", desc: "Реальная открытка, которую можно потрогать в руках. Подробности после покупки", img: "fsf.png" },
-    { id: "star", name: "Бэйдж «Звезда»", price: 75, type: "ui", typeLabel: "Бэйджик", badge: "Style", desc: "Жёлтая звёздочка перед вашим ником будет освещать вам путь!", img: "star12.png" },
-    { id: "tree2", name: "Откроется позже", price: 999, type: "merch", typeLabel: "???", badge: "Скоро", desc: "(Почти) известно...", img: "vop.png", soon: true }
+    {
+        id: "wreath",
+        name: "Рождественский Ободок",
+        price: 15,
+        type: "accessory",
+        typeLabel: "Украшение аватара",
+        badge: "Accessory",
+        desc: "Когда-то эти рога пренадлежали самому шустрому оленю из банды Санты Клауса, но теперь они тут и будут скрашивать ваши дни!",
+        img: "gg.png"
+    },
+    {
+        id: "santa_hat",
+        name: "Палитра «Долька Мандаринки»",
+        price: 20,
+        type: "ui",
+        typeLabel: "Стилизация ника",
+        badge: "Style",
+        desc: "Только с голоду не перепутайте реальный мандарин и ваш ник!",
+        img: "gr1.png"
+    },
+    {
+        id: "candy_cane",
+        name: "Палитра «Под Омелой»",
+        price: 20,
+        type: "ui",
+        typeLabel: "Стилизация ника",
+        badge: "Style",
+        desc: "А если вы окажетесь вдвоем?",
+        img: "gr2.png"
+    },
+    {
+        id: "merch_blob",
+        name: "Новогодняя открытка «Санта-Гаст»",
+        price: 100,
+        type: "merch",
+        typeLabel: "Мерч",
+        badge: "МЕРЧ",
+        desc: "Реальная открытка, которую можно потрогать в руках. Подробности после покупки",
+        img: "fsf.png"
+    },
+    {
+        id: "star",
+        name: "Бэйдж «Звезда»",
+        price: 75,
+        type: "ui",
+        typeLabel: "Бэйджик",
+        badge: "Style",
+        desc: "Жёлтая звёздочка перед вашим ником будет освещать вам путь!",
+        img: "star12.png"
+    },
+    {
+        id: "tree2",
+        name: "Откроется позже",
+        price: 999,
+        type: "merch",
+        typeLabel: "???",
+        badge: "Скоро",
+        desc: "Неизвестно..",
+        img: "vop.png",
+        soon: true
+    }
 ];
 
 const SEASONS_DATA = {
-    1: { title: "ЛаймКрафт: Начало истории", dates: "16.11.2022 - 20.07.2023", version: "1.18.2 - 1.19.2", desc: "(не) Самый первый сервер. Огромные постройки, эксперименты, новые знакомства и зарождение традиций сервера.", saveUrl: "https://mega.nz/file/8rdjTTYb#Hlq9KNtpVmAz33XIMAWNFrSLZcLoB_G84GMruFJjDPk", photosUrl: "https://vk.ru/album-214513735_294406657" },
-    2: { title: "ЛаймКрафт 2: Вишневый сад", dates: "28.08.2023 - 05.02.2024", version: "1.20", desc: "Масштабные проекты на спавне, первые крупные ивенты и сюжетные ветки.", saveUrl: "https://mega.nz/file/pzk2FIzJ#HoC0zQff6ddF_e4UQQnZLdl09z3XPchrv3ivl9rNuig", photosUrl: "https://vk.ru/album-214513735_295609252" },
-    3: { title: "ЛаймКрафт 3: Пески Времени", dates: "15.06.2024 - ???", version: "1.20.1 - 1.21.1", desc: "Кажется на 3 сезоне нас ожидает что-то старое? Что-то, что таит в себе загадку и некую надежду на то что всё обойдется?..\n", saveUrl: "Готовится", photosUrl: "https://vk.ru/album-214513735_303126852" },
-    4: { title: "ЛаймКрафт: Скайблок", dates: "ПРЯМ ЩАС ИДЁТ", version: "1.21.6", desc: "Чтоооо??? Скайблок???", saveUrl: "", photosUrl: "https://vk.ru/album-214513735_310533548" }
+    1: {
+        title: "ЛаймКрафт: Начало истории",
+        dates: "16.11.2022 - 20.07.2023",
+        version: "1.18.2 - 1.19.2",
+        desc: "(не) Самый первый сервер. Огромные постройки, эксперименты, новые знакомства и зарождение традиций сервера.",
+        saveUrl: "https://mega.nz/file/8rdjTTYb#Hlq9KNtpVmAz33XIMAWNFrSLZcLoB_G84GMruFJjDPk",
+        photosUrl: "https://vk.ru/album-214513735_294406657"
+    },
+    2: {
+        title: "ЛаймКрафт 2: Вишневый сад",
+        dates: "28.08.2023 - 05.02.2024",
+        version: "1.20",
+        desc: "Масштабные проекты на спавне, первые крупные ивенты и сюжетные ветки.",
+        saveUrl: "https://mega.nz/file/pzk2FIzJ#HoC0zQff6ddF_e4UQQnZLdl09z3XPchrv3ivl9rNuig",
+        photosUrl: "https://vk.ru/album-214513735_295609252"
+    },
+    3: {
+        title: "ЛаймКрафт 3: Пески Времени",
+        dates: "15.06.2024 - ???",
+        version: "1.20.1 - 1.21.1",
+        desc: "Кажется на 3 сезоне нас ожидает что-то старое? Что-то, что таит в себе загадку и некую надежду на то что всё обойдется?..\n",
+        saveUrl: "Готовится",
+        photosUrl: "https://vk.ru/album-214513735_303126852"
+    },
+    4: {
+        title: "ЛаймКрафт: Скайблок",
+        dates: "ПРЯМ ЩАС ИДЁТ",
+        version: "1.21.6",
+        desc: "Чтоооо??? Скайблок???",
+        saveUrl: "",
+        photosUrl: "https://vk.ru/album-214513735_310533548"
+    }
 };
 
 function initApp() {
     updateUserUI();
     selectSeason(1, document.querySelector(".season-tab"));
     renderShopGrid();
-    showPage(localStorage.getItem("lc_page") || "home");
+
+    const hashSlug = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+    const initialPage = SLUG_TO_PAGE[hashSlug] || localStorage.getItem("lc_page") || "home";
+    showPage(initialPage, false);
 
     if (localStorage.getItem("lc_album_open") === "true") toggleAlbum(true);
 
@@ -108,7 +221,7 @@ function toggleMech() {
     document.getElementById("mech-sub").classList.toggle("open");
 }
 
-function showPage(pageId) {
+function showPage(pageId, updateHash = true) {
     let target = document.getElementById("page-" + pageId);
     if (!target) {
         pageId = "home";
@@ -120,11 +233,30 @@ function showPage(pageId) {
     if (document.getElementById("drawer").classList.contains("open")) toggleDrawer();
     localStorage.setItem("lc_page", pageId);
     if (pageId === "shop") updateShopBalanceUI();
+    if (pageId === "mech-crafts" && typeof initCraftImages === "function") initCraftImages();
+
+    if (updateHash) {
+        const slug = PAGE_TO_SLUG[pageId] ?? "";
+        const targetHash = slug ? `#${slug}` : "";
+        if (window.location.hash !== targetHash) {
+            if (targetHash) {
+                window.location.hash = targetHash;
+            } else {
+                history.pushState(null, '', window.location.pathname + window.location.search);
+            }
+        }
+    }
+
     window.scrollTo(0, 0);
 }
 
-function openModal(id) { document.getElementById(id).classList.add("open"); }
-function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+function openModal(id) {
+    document.getElementById(id).classList.add("open");
+}
+
+function closeModal(id) {
+    document.getElementById(id).classList.remove("open");
+}
 
 function selectSeason(num, btn) {
     document.querySelectorAll(".season-tabs .season-tab").forEach(b => b.classList.remove("active"));
@@ -148,14 +280,20 @@ function selectSeason(num, btn) {
 function setAvatarSafe(id, url) {
     const img = document.getElementById(id);
     if (!img) return;
-    img.onerror = () => { img.onerror = null; img.src = "ccat2.png"; };
+    img.onerror = () => {
+        img.onerror = null;
+        img.src = "ccat2.png";
+    };
     img.src = url;
 }
 
 function previewHead(nick) {
     clearTimeout(previewTimer);
     const clean = nick.trim();
-    if (clean.length < 3) { setAvatarSafe("login-preview-avatar", "ccat2.png"); return; }
+    if (clean.length < 3) {
+        setAvatarSafe("login-preview-avatar", "ccat2.png");
+        return;
+    }
     previewTimer = setTimeout(() => {
         setAvatarSafe("login-preview-avatar", `https://mc-heads.net/avatar/${encodeURIComponent(clean)}/64`);
     }, 450);
@@ -208,13 +346,19 @@ async function loginUser() {
     const pin = document.getElementById("login-pin").value.trim();
     const errEl = document.getElementById("auth-error");
     errEl.innerText = "";
-    if (nick.length < 3 || pin.length < 4) { errEl.innerText = "Введи ник и пароль"; return; }
-    const { data, error } = await sb.rpc("auth_user", { p_nick: nick, p_pin: pin });
-    if (error || !data) { errEl.innerText = "Ошибка соединения с базой."; return; }
+    if (nick.length < 3 || pin.length < 4) {
+        errEl.innerText = "Введи ник и пароль";
+        return;
+    }
+    const {data, error} = await sb.rpc("auth_user", {p_nick: nick, p_pin: pin});
+    if (error || !data) {
+        errEl.innerText = "Ошибка соединения с базой.";
+        return;
+    }
     if (data.status === "wrong_pin") {
         errEl.innerText = "Неверный пароль для этого ника!";
     } else {
-        currentUser = { ...data.user, token: data.token };
+        currentUser = {...data.user, token: data.token};
         localStorage.setItem("lc_user", JSON.stringify(currentUser));
         await loadWreathOwnership();
         updateUserUI();
@@ -225,7 +369,9 @@ async function loginUser() {
 
 function logoutUser() {
     if (currentUser && currentUser.token) {
-        sb.rpc("logout_session", { p_token: currentUser.token }).then(() => {}, () => {});
+        sb.rpc("logout_session", {p_token: currentUser.token}).then(() => {
+        }, () => {
+        });
     }
     currentUser = null;
     localStorage.removeItem("lc_user");
@@ -270,7 +416,7 @@ function handleSkinUpload(event) {
                 ctx.drawImage(img, 0, 0, 64, 64);
             }
             const base64 = canvas.toDataURL("image/png");
-            await sb.rpc("update_avatar", { p_token: currentUser.token, p_avatar: base64 });
+            await sb.rpc("update_avatar", {p_token: currentUser.token, p_avatar: base64});
             currentUser.avatar_url = base64;
             localStorage.setItem("lc_user", JSON.stringify(currentUser));
             updateUserUI();
@@ -289,7 +435,7 @@ async function refreshAvatarFromMc() {
     statusEl.style.color = "var(--text-muted)";
     statusEl.innerText = "Обновляем...";
 
-    const { data, error } = await sb.rpc("reset_avatar", { p_token: currentUser.token });
+    const {data, error} = await sb.rpc("reset_avatar", {p_token: currentUser.token});
     if (error || !data || data.status !== "ok") {
         statusEl.style.color = "#f87171";
         statusEl.innerText = "Не удалось обновить (проверь SQL reset_avatar).";
@@ -307,7 +453,7 @@ async function refreshAvatarFromMc() {
 
 async function loadAdventData() {
     const nick = currentUser ? currentUser.nickname : "";
-    const { data, error } = await sb.rpc("get_available_tasks", { p_nick: nick });
+    const {data, error} = await sb.rpc("get_available_tasks", {p_nick: nick});
     if (error || !data) {
         console.error("get_available_tasks error:", error);
         tasksCache = [];
@@ -374,7 +520,10 @@ function renderDaysGrid() {
 }
 
 function openTaskModal(task, isDone) {
-    if (!currentUser) { openModal("auth-modal"); return; }
+    if (!currentUser) {
+        openModal("auth-modal");
+        return;
+    }
     activeTaskDay = task.day;
 
     const maxAttempts = task.max_attempts || 5;
@@ -394,8 +543,10 @@ function openTaskModal(task, isDone) {
     document.getElementById("task-answer-input").value = "";
 
     const imgEl = document.getElementById("task-image");
-    if (task.image_url) { imgEl.src = task.image_url; imgEl.style.display = "block"; }
-    else imgEl.style.display = "none";
+    if (task.image_url) {
+        imgEl.src = task.image_url;
+        imgEl.style.display = "block";
+    } else imgEl.style.display = "none";
 
     const fileEl = document.getElementById("task-file");
     if (task.file_url) {
@@ -428,7 +579,7 @@ async function sendAnswer() {
     const fb = document.getElementById("task-feedback");
     if (!ans) return;
 
-    const { data, error } = await sb.rpc("submit_answer", {
+    const {data, error} = await sb.rpc("submit_answer", {
         p_token: currentUser.token,
         p_day: activeTaskDay,
         p_answer: ans
@@ -512,7 +663,10 @@ function openShopItem(id) {
     activeShopItem = item;
 
     const imgEl = document.getElementById("shop-detail-img");
-    imgEl.onerror = function () { this.onerror = null; this.src = "beb.png"; };
+    imgEl.onerror = function () {
+        this.onerror = null;
+        this.src = "beb.png";
+    };
     imgEl.src = item.img;
 
     document.getElementById("shop-detail-name").innerText = item.name;
@@ -545,13 +699,17 @@ function closeShopItem() {
 }
 
 async function buyShopItem() {
-    if (!currentUser) { closeShopItem(); openModal("auth-modal"); return; }
+    if (!currentUser) {
+        closeShopItem();
+        openModal("auth-modal");
+        return;
+    }
     if (!activeShopItem || activeShopItem.soon) return;
 
     const resEl = document.getElementById("shop-buy-result");
     resEl.innerHTML = "Обработка покупки...";
 
-    const { data, error } = await sb.rpc("buy_item_safe", {
+    const {data, error} = await sb.rpc("buy_item_safe", {
         p_token: currentUser.token,
         p_item_id: activeShopItem.id
     });
@@ -574,7 +732,7 @@ async function buyShopItem() {
 
 async function loadMyCodes() {
     const listEl = document.getElementById("my-codes-list");
-    const { data, error } = await sb.rpc("get_my_codes", { p_token: currentUser.token });
+    const {data, error} = await sb.rpc("get_my_codes", {p_token: currentUser.token});
     if (error || !data || data.length === 0) {
         listEl.innerText = "У тебя пока нет купленных наград.";
         return;
@@ -592,7 +750,9 @@ async function loadMyCodes() {
 }
 
 function applyWreath(isEnabled) {
-    document.querySelectorAll('.avatar-wreath').forEach(w => { w.style.display = isEnabled ? 'block' : 'none'; });
+    document.querySelectorAll('.avatar-wreath').forEach(w => {
+        w.style.display = isEnabled ? 'block' : 'none';
+    });
 }
 
 function setWreath(isEnabled) {
@@ -622,7 +782,9 @@ function doResetAvatar() {
     refreshAvatarFromMc();
 }
 
-function toggleAcc(id) { document.getElementById(id).classList.toggle("open"); }
+function toggleAcc(id) {
+    document.getElementById(id).classList.toggle("open");
+}
 
 function applyNickGradient() {
     const ids = ["header-nick", "side-nick", "prof-nick"];
@@ -712,7 +874,7 @@ async function loadCosmeticsOwnership() {
         applyNickGradient();
         return;
     }
-    const { data, error } = await sb.rpc("get_my_codes", { p_token: currentUser.token });
+    const {data, error} = await sb.rpc("get_my_codes", {p_token: currentUser.token});
     ownedCosmetics = (!error && Array.isArray(data)) ? new Set(data.map(item => item.item_id)) : new Set();
     ownedWreath = ownedCosmetics.has("wreath");
     localStorage.setItem("lime_wreath_owned", ownedWreath ? "1" : "0");
@@ -733,7 +895,9 @@ async function loadCosmeticsOwnership() {
     applyStarBadge();
 }
 
-function loadWreathOwnership() { return loadCosmeticsOwnership(); }
+function loadWreathOwnership() {
+    return loadCosmeticsOwnership();
+}
 
 function updateWreathUI() {
     const checkbox = document.getElementById("toggle-wreath");
@@ -755,6 +919,7 @@ function updateWreathUI() {
 }
 
 let isReplacingSnow = false;
+
 function replaceSnowflakes(root = document.body) {
     if (!root || isReplacingSnow) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
@@ -813,7 +978,7 @@ async function saveUserEmail() {
     statusEl.style.color = "var(--text-muted)";
     statusEl.innerText = "Сохраняем...";
 
-    const { data, error } = await sb.rpc("set_user_email", {
+    const {data, error} = await sb.rpc("set_user_email", {
         p_token: currentUser.token,
         p_email: email
     });
@@ -857,7 +1022,7 @@ async function requestResetCode() {
                 "Authorization": `Bearer ${SUPABASE_KEY}`,
                 "apikey": SUPABASE_KEY
             },
-            body: JSON.stringify({ nickname: nick, email })
+            body: JSON.stringify({nickname: nick, email})
         });
         if (!res.ok) throw new Error("bad status");
         statusEl.style.color = "var(--lime)";
@@ -882,7 +1047,7 @@ async function confirmResetCode() {
     }
     statusEl.style.color = "var(--text-muted)";
     statusEl.innerText = "Проверяем...";
-    const { data, error } = await sb.rpc("confirm_email_reset", {
+    const {data, error} = await sb.rpc("confirm_email_reset", {
         p_nick: nick,
         p_code: code,
         p_new_pin: newPin
@@ -894,7 +1059,10 @@ async function confirmResetCode() {
     }
     statusEl.style.color = "var(--lime)";
     statusEl.innerText = "Пароль обновлён!";
-    setTimeout(() => { closeModal("reset-modal"); openModal("auth-modal"); }, 1200);
+    setTimeout(() => {
+        closeModal("reset-modal");
+        openModal("auth-modal");
+    }, 1200);
 }
 
 (function initSnow() {
@@ -907,6 +1075,7 @@ async function confirmResetCode() {
         width = canvas.width = window.innerWidth;
         height = canvas.height = window.innerHeight;
     }
+
     window.addEventListener('resize', resize);
     resize();
 
@@ -935,7 +1104,8 @@ async function confirmResetCode() {
         ctx.clearRect(0, 0, width, height);
         for (let i = 0; i < flakes.length; i++) {
             const f = flakes[i];
-            f.age++; f.sway += f.swaySpeed;
+            f.age++;
+            f.sway += f.swaySpeed;
             f.y += f.vy;
             f.x += f.vx + Math.sin(f.sway) * 0.25;
             if (f.age > f.fadeDelay) f.alpha -= f.fadeSpeed;
@@ -950,5 +1120,12 @@ async function confirmResetCode() {
         }
         requestAnimationFrame(animate);
     }
+
     animate();
 })();
+
+window.addEventListener('hashchange', () => {
+    const hashSlug = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+    const pageId = SLUG_TO_PAGE[hashSlug] || 'home';
+    showPage(pageId, false);
+});

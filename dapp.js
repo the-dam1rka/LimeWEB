@@ -104,7 +104,7 @@ const SHOP_ITEMS = [
     {
         id: "santa_hat",
         name: "Палитра «Долька Мандаринки»",
-        price: 20,
+        price: 40,
         type: "ui",
         typeLabel: "Стилизация ника",
         badge: "Style",
@@ -114,7 +114,7 @@ const SHOP_ITEMS = [
     {
         id: "candy_cane",
         name: "Палитра «Под Омелой»",
-        price: 20,
+        price: 40,
         type: "ui",
         typeLabel: "Стилизация ника",
         badge: "Style",
@@ -124,7 +124,7 @@ const SHOP_ITEMS = [
     {
         id: "merch_blob",
         name: "Новогодняя открытка «Санта-Гаст»",
-        price: 100,
+        price: 150,
         type: "merch",
         typeLabel: "Мерч",
         badge: "МЕРЧ",

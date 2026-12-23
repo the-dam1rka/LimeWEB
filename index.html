@@ -6,7 +6,7 @@
     <title>ЛаймКрафт Hub</title>
     <link rel="icon" href="beb.png"/>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script>
-    <link rel="stylesheet" href="mog.css">
+    <link rel="stylesheet" href="mog.css?v=22">
 </head>
 <body>
 
@@ -20,7 +20,7 @@
     </div>
     <div class="user-pill" onclick="handleUserClick()">
         <div class="avatar-box" style="width:34px; height:34px;">
-            <img id="header-avatar" src="beb.png" alt="Avatar" style="border-radius:8px;"/>
+            <img id="header-avatar" src="ccat2.png" alt="Avatar" style="border-radius:8px;"/>
             <img src="gg.png" class="avatar-wreath" alt=""/>
         </div>
         <div class="user-pill-info">
@@ -556,6 +556,11 @@
     </section>
 </main>
 
+<div class="advent-flakes" aria-hidden="true">
+    <img src="flake.png" alt="" class="advent-flake flake-1"/>
+    <img src="flake.png" alt="" class="advent-flake flake-2"/>
+    <img src="flake.png" alt="" class="advent-flake flake-3"/>
+</div>
 <footer class="site-footer">
     <div class="footer-inner">
         <div class="footer-left">
@@ -667,8 +672,19 @@
         <div id="task-answer-block">
             <input type="text" id="task-answer-input" placeholder="Введи ответ сюда..."/>
             <button class="btn" style="width:100%; justify-content:center;" onclick="sendAnswer()">Ответить (+<span
-                    id="task-reward">10</span> ❄️)
+                    id="task-reward">10</span>❄️)
             </button>
+        </div>
+                <div id="task-puzzle-wrap" style="display:none;">
+            <div class="puzzle-head">
+                <span style="color:var(--text-muted); font-size:13px;">Собери картинку по порядку (1 → 15)</span>
+                <span class="puzzle-stats-mini">
+                    Ходы: <strong id="puzzle-moves">0</strong> ·
+                    <strong id="puzzle-time">00:00</strong>
+                </span>
+            </div>
+            <div class="puzzle-board" id="puzzle-board"></div>
+            <p id="puzzle-feedback" style="margin-top:10px; font-size:13px; font-weight:600;"></p>
         </div>
         <p id="task-feedback" style="margin-top:12px; font-weight:600; font-size:14px;"></p>
     </div>
@@ -720,11 +736,12 @@
                         <div style="font-size:14px; font-weight:700; margin-bottom:4px;">Привязать почту к аккаунту
                         </div>
                         <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">Нужна, если вы вдруг забудете свой супер сложный пароль, точно не qwerty.</p>
+                        <span id="email-reward-hint" style=" font-weight:700;">+10 ❄️ за подключение почты</span>
                         <input type="email" id="profile-email" placeholder="you@example.com"
                                style="margin-bottom:8px;"/>
                         <button class="btn btn-secondary" style="width:100%; justify-content:center;"
                                 onclick="saveUserEmail()">
-                            Сохранить почту
+                            Подключить почту
                         </button>
                         <p id="email-status" style="font-size:13px; color:var(--lime); margin-top:8px;"></p>
                     </div>
@@ -796,6 +813,6 @@
 
 <canvas id="snow-canvas"></canvas>
 
-<script src="dapp.js"></script>
+<script src="dapp.js?v=22"></script>
 </body>
 </html>

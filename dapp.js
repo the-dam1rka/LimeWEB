@@ -8,6 +8,9 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
     global: {headers: {apikey: SUPABASE_KEY}}
 });
 
+const SNOW_VARIANTS = {18: 3, 19: 2, 25: 1, 28: 2, 31: 1};
+const SNOWY_DAYS = new Set([18, 19, 25, 28, 31]);
+
 
 const PAGE_TO_SLUG = {
     "home": "",
@@ -35,17 +38,24 @@ const SLUG_TO_PAGE = {
     "mech-cmds": "mech-cmds"
 };
 
+const PUZZLE_SIZE = 4;
+const PUZZLE_EMPTY = 15;
+const PUZZLE_DEFAULT_IMG = "canes.png";
+const PUZZLE_ANSWER = "собрано";
+const PUZZLE_DAY = 25;
+
 let currentUser = JSON.parse(localStorage.getItem("lc_user") || "null");
 if (currentUser && !currentUser.token) {
     localStorage.removeItem("lc_user");
     currentUser = null;
 }
+
 let tasksCache = [];
 let completedDays = [];
 let activeTaskDay = null;
 let activeShopItem = null;
 let ownedWreath = localStorage.getItem("lime_wreath_owned") === "1";
-let ownedCosmetics = new Set();
+let ownedCosmetics = new Set(JSON.parse(localStorage.getItem("lime_cosmetics") || "[]"));
 let currentGradient = localStorage.getItem("lime_gradient") || "";
 let starBadgeEnabled = localStorage.getItem("lime_star") === "1";
 let previewTimer = null;
@@ -156,8 +166,10 @@ const SEASONS_DATA = {
 
 function initApp() {
     updateUserUI();
+    updateEmailHint();
     selectSeason(1, document.querySelector(".season-tab"));
     renderShopGrid();
+    initCraftImages();
 
     const hashSlug = window.location.hash.replace(/^#\/?/, '').toLowerCase();
     const initialPage = SLUG_TO_PAGE[hashSlug] || localStorage.getItem("lc_page") || "home";
@@ -171,11 +183,17 @@ function initApp() {
     });
 
     if (currentUser) {
+        updateWreathUI();
+        updateStarUI();
+        renderGradList();
+        applyNickGradient();
+        applyStarBadge();
         loadCosmeticsOwnership();
     } else {
         ownedWreath = false;
         ownedCosmetics = new Set();
         localStorage.removeItem("lime_wreath_owned");
+        localStorage.removeItem("lime_cosmetics");
         updateWreathUI();
         updateStarUI();
         renderGradList();
@@ -190,6 +208,12 @@ function initApp() {
 document.addEventListener("click", () => {
     const menu = document.getElementById("avatar-menu");
     if (menu) menu.classList.remove("open");
+});
+
+window.addEventListener('hashchange', () => {
+    const hashSlug = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+    const pageId = SLUG_TO_PAGE[hashSlug] || 'home';
+    showPage(pageId, false);
 });
 
 if (document.readyState === "loading") {
@@ -233,7 +257,7 @@ function showPage(pageId, updateHash = true) {
     if (document.getElementById("drawer").classList.contains("open")) toggleDrawer();
     localStorage.setItem("lc_page", pageId);
     if (pageId === "shop") updateShopBalanceUI();
-    if (pageId === "mech-crafts" && typeof initCraftImages === "function") initCraftImages();
+    if (pageId === "mech-crafts") initCraftImages();
 
     if (updateHash) {
         const slug = PAGE_TO_SLUG[pageId] ?? "";
@@ -256,6 +280,9 @@ function openModal(id) {
 
 function closeModal(id) {
     document.getElementById(id).classList.remove("open");
+    if (id === "task-modal" && typeof stopPuzzleTimer === "function") {
+        stopPuzzleTimer();
+    }
 }
 
 function selectSeason(num, btn) {
@@ -275,6 +302,18 @@ function selectSeason(num, btn) {
         <div class="infobox-row"><span>Период</span><strong>${s.dates}</strong></div>
         <div class="infobox-row"><span>Версия</span><strong>${s.version}</strong></div>
         <div class="infobox-row"><span>Статус</span><strong>${num === 4 ? 'Идёт сейчас' : 'Завершён'}</strong></div>`;
+}
+
+function initCraftImages() {
+    document.querySelectorAll('.craft-img-wrap img').forEach(img => {
+        const check = () => {
+            if (img.naturalWidth > 0 && img.naturalWidth <= 64 && img.naturalHeight <= 64) {
+                img.classList.add('craft-pixel');
+            }
+        };
+        if (img.complete) check();
+        else img.addEventListener('load', check);
+    });
 }
 
 function setAvatarSafe(id, url) {
@@ -306,6 +345,12 @@ function getAvatarUrl(user, bustCache = false) {
     return bustCache ? `${base}?t=${Date.now()}` : base;
 }
 
+function formatNick(nick) {
+    if (!nick) return "";
+    const star = (starBadgeEnabled && ownedCosmetics.has("star")) ? "⭐ " : "";
+    return star + nick;
+}
+
 function updateUserUI() {
     const av = getAvatarUrl(currentUser);
     setAvatarSafe("header-avatar", av);
@@ -327,6 +372,16 @@ function updateUserUI() {
     replaceSnowflakes();
 }
 
+function updateEmailHint() {
+    const hint = document.getElementById("email-reward-hint");
+    if (!hint) return;
+    if (currentUser && currentUser.email && String(currentUser.email).trim() !== "") {
+        hint.style.display = "none";
+    } else {
+        hint.style.display = "inline";
+    }
+}
+
 function handleUserClick() {
     if (!currentUser) {
         openModal("auth-modal");
@@ -334,7 +389,13 @@ function handleUserClick() {
         setAvatarSafe("prof-avatar", getAvatarUrl(currentUser));
         document.getElementById("prof-nick").innerText = formatNick(currentUser.nickname);
         document.getElementById("prof-bal").innerText = currentUser.balance;
+        updateWreathUI();
+        updateStarUI();
+        renderGradList();
         applyNickGradient();
+        const emailInput = document.getElementById("profile-email");
+        if (emailInput) emailInput.value = currentUser.email || "";
+        updateEmailHint();
         switchProfileTab("codes");
         openModal("profile-modal");
         loadCosmeticsOwnership();
@@ -357,11 +418,14 @@ async function loginUser() {
     }
     if (data.status === "wrong_pin") {
         errEl.innerText = "Неверный пароль для этого ника!";
+    } else if (data.status === "error") {
+        errEl.innerText = data.msg || "Ошибка входа";
     } else {
         currentUser = {...data.user, token: data.token};
         localStorage.setItem("lc_user", JSON.stringify(currentUser));
         await loadWreathOwnership();
         updateUserUI();
+        updateEmailHint();
         closeModal("auth-modal");
         await loadAdventData();
     }
@@ -379,6 +443,7 @@ function logoutUser() {
     localStorage.removeItem("lime_wreath");
     localStorage.removeItem("lime_gradient");
     localStorage.removeItem("lime_star");
+    localStorage.removeItem("lime_cosmetics");
     tasksCache = [];
     completedDays = [];
     ownedWreath = false;
@@ -391,6 +456,7 @@ function logoutUser() {
     applyWreath(false);
     applyNickGradient();
     updateUserUI();
+    updateEmailHint();
     closeModal("profile-modal");
     renderDaysGrid();
     loadAdventData();
@@ -488,6 +554,13 @@ function renderDaysGrid() {
                     <div class="gift-img-wrap"><img src="${GIFT_OPEN_IMG}" alt="Открытый подарок"/></div>
                     <div class="day-status done-label">✅ Открыто</div>`;
                 box.onclick = () => openTaskModal(task, isDone);
+            } else if (task.expired) {
+                box.className = "day-box locked";
+                box.innerHTML = `
+                    <span class="day-num">${d} дек</span>
+                    <div class="gift-img-wrap"><img src="${GIFT_CLOSED_IMG}" alt="Время вышло"/></div>
+                    <div class="day-status locked-label">⏳ Время вышло</div>`;
+                box.onclick = () => openTaskModal(task, false);
             } else if (attemptsLeft <= 0) {
                 box.className = "day-box locked";
                 box.innerHTML = `
@@ -514,9 +587,20 @@ function renderDaysGrid() {
                 <div class="gift-img-wrap"><img src="${GIFT_CLOSED_IMG}" alt="Закрытый подарок"/></div>
                 <div class="day-status locked-label">🔒 Закрыто</div>`;
         }
+
+        if (SNOWY_DAYS.has(d)) {
+            box.classList.add("has-snow");
+            box.classList.add(`snow-${SNOW_VARIANTS[d] || 1}`);
+        }
+
         grid.appendChild(box);
     }
     replaceSnowflakes(grid);
+}
+
+function isPuzzleTask(task) {
+    if (!task) return false;
+    return task.day === PUZZLE_DAY || task.file_name === "puzzle" || (task.title || "").toLowerCase().includes("пазл");
 }
 
 function openTaskModal(task, isDone) {
@@ -529,12 +613,20 @@ function openTaskModal(task, isDone) {
     const maxAttempts = task.max_attempts || 5;
     const attemptsUsed = task.attempts_used || 0;
     const attemptsLeft = Math.max(0, maxAttempts - attemptsUsed);
-    const noAttempts = !isDone && attemptsLeft <= 0;
+    const isExpired = !isDone && !!task.expired;
+    const noAttempts = !isDone && !isExpired && attemptsLeft <= 0;
+    const puzzleTask = isPuzzleTask(task);
 
     const labelEl = document.getElementById("task-day-label");
-    if (isDone) labelEl.innerText = `${task.day} декабря • Выполнено`;
-    else if (noAttempts) labelEl.innerText = `${task.day} декабря • Попытки закончились`;
-    else labelEl.innerText = `${task.day} декабря • Награда: ${task.reward} ❄️ • Попыток: ${attemptsLeft}/${maxAttempts}`;
+    if (isDone) {
+        labelEl.innerText = `${task.day} декабря • Выполнено`;
+    } else if (isExpired) {
+        labelEl.innerText = `${task.day} декабря • Время вышло`;
+    } else if (noAttempts) {
+        labelEl.innerText = `${task.day} декабря • Попытки закончились`;
+    } else {
+        labelEl.innerText = `${task.day} декабря • Награда: ${task.reward} ❄️ • Попыток: ${attemptsLeft}/${maxAttempts}`;
+    }
 
     document.getElementById("task-title").innerText = task.title;
     document.getElementById("task-question").innerText = task.question;
@@ -543,31 +635,51 @@ function openTaskModal(task, isDone) {
     document.getElementById("task-answer-input").value = "";
 
     const imgEl = document.getElementById("task-image");
-    if (task.image_url) {
+    const puzzleWrap = document.getElementById("task-puzzle-wrap");
+    const answerBlock = document.getElementById("task-answer-block");
+    const fileEl = document.getElementById("task-file");
+    const feedback = document.getElementById("task-feedback");
+
+    if (puzzleTask) {
+        imgEl.style.display = "none";
+    } else if (task.image_url) {
         imgEl.src = task.image_url;
         imgEl.style.display = "block";
-    } else imgEl.style.display = "none";
+    } else {
+        imgEl.style.display = "none";
+    }
 
-    const fileEl = document.getElementById("task-file");
-    if (task.file_url) {
+    if (task.file_url && !puzzleTask) {
         fileEl.href = task.file_url;
         fileEl.innerText = "📎 " + (task.file_name || "Скачать файл задания");
         fileEl.style.display = "inline-flex";
-    } else fileEl.style.display = "none";
+    } else {
+        fileEl.style.display = "none";
+    }
 
-    const answerBlock = document.getElementById("task-answer-block");
-    const feedback = document.getElementById("task-feedback");
     if (isDone) {
         answerBlock.style.display = "none";
+        if (puzzleWrap) puzzleWrap.style.display = "none";
         feedback.style.color = "var(--lime)";
         feedback.innerText = "✅ Ты уже решил это задание и получил снежкоины!";
+    } else if (isExpired) {
+        answerBlock.style.display = "none";
+        if (puzzleWrap) puzzleWrap.style.display = "none";
+        feedback.style.color = "#f87171";
+        feedback.innerText = "⏳ Время на выполнение этого задания истекло!";
     } else if (noAttempts) {
         answerBlock.style.display = "none";
+        if (puzzleWrap) puzzleWrap.style.display = "none";
         feedback.style.color = "#f87171";
         feedback.innerText = "❌ Попытки закончились! Этот день больше недоступен.";
+    } else if (puzzleTask) {
+        answerBlock.style.display = "none";
+        if (puzzleWrap) puzzleWrap.style.display = "block";
+        initPuzzleForTask(task);
     } else {
+        if (puzzleWrap) puzzleWrap.style.display = "none";
         answerBlock.style.display = "block";
-        feedback.innerText = "";
+        stopPuzzleTimer();
     }
 
     openModal("task-modal");
@@ -621,12 +733,18 @@ function switchProfileTab(tab) {
         document.getElementById("prof-tab-" + t).style.display = (t === tab) ? "block" : "none";
         document.getElementById("tab-btn-" + t).classList.toggle("active", t === tab);
     });
-    if (tab === "codes") loadMyCodes();
-    else if (tab === "skin") {
+    if (tab === "codes") {
+        loadMyCodes();
+    } else if (tab === "skin") {
         updateWreathUI();
         updateStarUI();
         renderGradList();
         applyNickGradient();
+        updateEmailHint();
+        if (currentUser) {
+            const emailInput = document.getElementById("profile-email");
+            if (emailInput) emailInput.value = currentUser.email || "";
+        }
     }
 }
 
@@ -732,6 +850,10 @@ async function buyShopItem() {
 
 async function loadMyCodes() {
     const listEl = document.getElementById("my-codes-list");
+    if (!currentUser) {
+        listEl.innerText = "Войди, чтобы увидеть свои награды.";
+        return;
+    }
     const {data, error} = await sb.rpc("get_my_codes", {p_token: currentUser.token});
     if (error || !data || data.length === 0) {
         listEl.innerText = "У тебя пока нет купленных наград.";
@@ -759,12 +881,6 @@ function setWreath(isEnabled) {
     if (!ownedWreath) isEnabled = false;
     localStorage.setItem('lime_wreath', isEnabled ? '1' : '0');
     applyWreath(isEnabled);
-}
-
-function formatNick(nick) {
-    if (!nick) return "";
-    const star = (starBadgeEnabled && ownedCosmetics.has("star")) ? "⭐ " : "";
-    return star + nick;
 }
 
 function toggleAvatarMenu(e) {
@@ -875,7 +991,10 @@ async function loadCosmeticsOwnership() {
         return;
     }
     const {data, error} = await sb.rpc("get_my_codes", {p_token: currentUser.token});
-    ownedCosmetics = (!error && Array.isArray(data)) ? new Set(data.map(item => item.item_id)) : new Set();
+    if (!error && Array.isArray(data)) {
+        ownedCosmetics = new Set(data.map(item => item.item_id));
+        localStorage.setItem("lime_cosmetics", JSON.stringify([...ownedCosmetics]));
+    }
     ownedWreath = ownedCosmetics.has("wreath");
     localStorage.setItem("lime_wreath_owned", ownedWreath ? "1" : "0");
 
@@ -987,8 +1106,22 @@ async function saveUserEmail() {
         statusEl.innerText = (data && data.msg) || "Ошибка сохранения";
         return;
     }
+
+    if (typeof data.balance === "number") {
+        currentUser.balance = data.balance;
+    }
+    currentUser.email = data.email || email;
+    localStorage.setItem("lc_user", JSON.stringify(currentUser));
+    updateUserUI();
+    updateEmailHint();
+
     statusEl.style.color = "var(--lime)";
-    statusEl.innerText = "Почта сохранена";
+    if (data.reward > 0) {
+        statusEl.innerText = `Почта сохранена! Начислено +${data.reward} ❄️`;
+    } else {
+        statusEl.innerText = "Почта сохранена";
+    }
+    if (typeof replaceSnowflakes === "function") replaceSnowflakes(statusEl);
 }
 
 function openResetModal() {
@@ -1065,6 +1198,228 @@ async function confirmResetCode() {
     }, 1200);
 }
 
+/* ===== Пятнашка ===== */
+let puzzleBoard = [];
+let puzzleImageUrl = PUZZLE_DEFAULT_IMG;
+let puzzleMoves = 0;
+let puzzleSeconds = 0;
+let puzzleTimer = null;
+let puzzleStarted = false;
+let puzzleSubmitting = false;
+
+function initPuzzleForTask(task) {
+    puzzleImageUrl = task.image_url || PUZZLE_DEFAULT_IMG;
+    puzzleMoves = 0;
+    puzzleSeconds = 0;
+    puzzleStarted = false;
+    puzzleSubmitting = false;
+
+    const fb = document.getElementById("puzzle-feedback");
+    if (fb) {
+        fb.innerText = "";
+        fb.style.color = "";
+    }
+
+    updatePuzzleStats();
+    stopPuzzleTimer();
+
+    puzzleBoard = Array.from({length: 16}, (_, i) => i);
+
+    let lastEmpty = -1;
+    for (let i = 0; i < 200; i++) {
+        const emptyPos = puzzleBoard.indexOf(PUZZLE_EMPTY);
+        const neighbors = getPuzzleNeighbors(emptyPos).filter(p => p !== lastEmpty);
+        const nextPos = neighbors[Math.floor(Math.random() * neighbors.length)];
+        puzzleBoard[emptyPos] = puzzleBoard[nextPos];
+        puzzleBoard[nextPos] = PUZZLE_EMPTY;
+        lastEmpty = emptyPos;
+    }
+
+    if (isPuzzleSolved()) {
+        initPuzzleForTask(task);
+        return;
+    }
+
+    renderPuzzle();
+}
+
+function getPuzzleNeighbors(pos) {
+    const r = Math.floor(pos / PUZZLE_SIZE);
+    const c = pos % PUZZLE_SIZE;
+    const res = [];
+    if (r > 0) res.push(pos - PUZZLE_SIZE);
+    if (r < PUZZLE_SIZE - 1) res.push(pos + PUZZLE_SIZE);
+    if (c > 0) res.push(pos - 1);
+    if (c < PUZZLE_SIZE - 1) res.push(pos + 1);
+    return res;
+}
+
+function renderPuzzle() {
+    const boardEl = document.getElementById("puzzle-board");
+    if (!boardEl) return;
+
+    boardEl.innerHTML = "";
+
+    for (let piece = 0; piece < 15; piece++) {
+        const pos = puzzleBoard.indexOf(piece);
+        const row = Math.floor(pos / PUZZLE_SIZE);
+        const col = pos % PUZZLE_SIZE;
+
+        const origRow = Math.floor(piece / PUZZLE_SIZE);
+        const origCol = piece % PUZZLE_SIZE;
+
+        const tile = document.createElement("div");
+        tile.className = "puzzle-tile";
+        tile.dataset.piece = piece;
+        tile.style.transform = `translate(${col * 100}%, ${row * 100}%)`;
+
+        tile.innerHTML = `
+            <div class="puzzle-tile-inner">
+                <img src="${puzzleImageUrl}" alt=""
+                     style="left: -${origCol * 100}%; top: -${origRow * 100}%;"/>
+                <span class="puzzle-tile-num">${piece + 1}</span>
+            </div>
+        `;
+
+        tile.onclick = () => onPuzzleTileClick(piece);
+        boardEl.appendChild(tile);
+    }
+}
+
+function onPuzzleTileClick(piece) {
+    if (isPuzzleSolved() || puzzleSubmitting) return;
+
+    const boardEl = document.getElementById("puzzle-board");
+    const emptyPos = puzzleBoard.indexOf(PUZZLE_EMPTY);
+    const tilePos = puzzleBoard.indexOf(piece);
+
+    const emptyRow = Math.floor(emptyPos / PUZZLE_SIZE);
+    const emptyCol = emptyPos % PUZZLE_SIZE;
+    const tileRow = Math.floor(tilePos / PUZZLE_SIZE);
+    const tileCol = tilePos % PUZZLE_SIZE;
+
+    const isAdjacent = Math.abs(emptyRow - tileRow) + Math.abs(emptyCol - tileCol) === 1;
+    if (!isAdjacent) return;
+
+    if (!puzzleStarted) {
+        puzzleStarted = true;
+        startPuzzleTimer();
+    }
+
+    puzzleBoard[tilePos] = PUZZLE_EMPTY;
+    puzzleBoard[emptyPos] = piece;
+    puzzleMoves++;
+    updatePuzzleStats();
+
+    const tileEl = boardEl.querySelector(`.puzzle-tile[data-piece="${piece}"]`);
+    if (tileEl) {
+        tileEl.style.transform = `translate(${emptyCol * 100}%, ${emptyRow * 100}%)`;
+    }
+
+    if (isPuzzleSolved()) {
+        handlePuzzleSolved();
+    }
+}
+
+function isPuzzleSolved() {
+    for (let i = 0; i < 15; i++) {
+        if (puzzleBoard[i] !== i) return false;
+    }
+    return puzzleBoard[15] === PUZZLE_EMPTY;
+}
+
+async function handlePuzzleSolved() {
+    if (puzzleSubmitting) return;
+    puzzleSubmitting = true;
+    stopPuzzleTimer();
+
+    const fb = document.getElementById("puzzle-feedback");
+    if (fb) {
+        fb.style.color = "var(--lime)";
+        fb.innerText = `🎉 Пазл собран за ${puzzleMoves} ходов и ${formatPuzzleTime(puzzleSeconds)}! Забираем награду...`;
+    }
+
+    try {
+        const {data, error} = await sb.rpc("submit_answer", {
+            p_token: currentUser.token,
+            p_day: activeTaskDay,
+            p_answer: PUZZLE_ANSWER
+        });
+
+        const taskFb = document.getElementById("task-feedback");
+
+        if (error || !data) {
+            if (fb) {
+                fb.style.color = "#f87171";
+                fb.innerText = "Ошибка соединения с базой.";
+            }
+            puzzleSubmitting = false;
+            return;
+        }
+
+        if (data.status === "correct") {
+            currentUser.balance = data.balance;
+            localStorage.setItem("lc_user", JSON.stringify(currentUser));
+            updateUserUI();
+
+            if (fb) {
+                fb.style.color = "var(--lime)";
+                fb.innerText = `🎉 Верно! Начислено +${data.reward} ❄️`;
+            }
+            if (taskFb) {
+                taskFb.style.color = "var(--lime)";
+                taskFb.innerText = "✅ Задание выполнено!";
+            }
+
+            const wrap = document.getElementById("task-puzzle-wrap");
+            if (wrap) wrap.style.display = "none";
+
+            await loadAdventData();
+        } else {
+            if (fb) {
+                fb.style.color = "#f87171";
+                fb.innerText = data.msg || "Не удалось засчитать задание.";
+            }
+            puzzleSubmitting = false;
+        }
+    } catch (e) {
+        if (fb) {
+            fb.style.color = "#f87171";
+            fb.innerText = "Ошибка отправки.";
+        }
+        puzzleSubmitting = false;
+    }
+}
+
+function startPuzzleTimer() {
+    stopPuzzleTimer();
+    puzzleTimer = setInterval(() => {
+        puzzleSeconds++;
+        updatePuzzleStats();
+    }, 1000);
+}
+
+function stopPuzzleTimer() {
+    if (puzzleTimer) {
+        clearInterval(puzzleTimer);
+        puzzleTimer = null;
+    }
+}
+
+function formatPuzzleTime(sec) {
+    const m = String(Math.floor(sec / 60)).padStart(2, "0");
+    const s = String(sec % 60).padStart(2, "0");
+    return `${m}:${s}`;
+}
+
+function updatePuzzleStats() {
+    const movesEl = document.getElementById("puzzle-moves");
+    const timeEl = document.getElementById("puzzle-time");
+    if (movesEl) movesEl.innerText = puzzleMoves;
+    if (timeEl) timeEl.innerText = formatPuzzleTime(puzzleSeconds);
+}
+
+/* ===== Падающий снег ===== */
 (function initSnow() {
     const canvas = document.getElementById('snow-canvas');
     if (!canvas) return;
@@ -1123,9 +1478,3 @@ async function confirmResetCode() {
 
     animate();
 })();
-
-window.addEventListener('hashchange', () => {
-    const hashSlug = window.location.hash.replace(/^#\/?/, '').toLowerCase();
-    const pageId = SLUG_TO_PAGE[hashSlug] || 'home';
-    showPage(pageId, false);
-});

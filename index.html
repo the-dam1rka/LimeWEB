@@ -672,8 +672,19 @@
         <div id="task-answer-block">
             <input type="text" id="task-answer-input" placeholder="Введи ответ сюда..."/>
             <button class="btn" style="width:100%; justify-content:center;" onclick="sendAnswer()">Ответить (+<span
-                    id="task-reward">10</span>❄️)
+                    id="task-reward">15</span>❄️)
             </button>
+        </div>
+                <div id="task-find-wrap" style="display:none;">
+            <div class="find-head">
+                <span style="color:var(--text-muted); font-size:13px;">Найди все спрятанные плюшевые игрушки!</span>
+                <span class="find-counter">Найдено: <strong id="find-count">0</strong> / <strong id="find-total">10</strong></span>
+            </div>
+            <div class="find-stage" id="find-stage">
+                <img id="find-img" src="" alt="Найди предметы"/>
+                <div id="find-hotspots"></div>
+            </div>
+            <p id="find-feedback" style="margin-top:10px; font-size:13px; font-weight:600;"></p>
         </div>
                 <div id="task-puzzle-wrap" style="display:none;">
             <div class="puzzle-head">

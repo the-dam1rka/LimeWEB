@@ -38,11 +38,36 @@ const SLUG_TO_PAGE = {
     "mech-cmds": "mech-cmds"
 };
 
+
+const FIND_ANSWER = "найдено";
+const FIND_DAY = 24;
+
+const FIND_CONFIGS = {
+    24: {
+        image_url: "findy.png",
+        items: [
+            { name: "рэд",        x: 69.4, y: 8.0,  w: 2.0, h: 4.3 },
+            { name: "дуолинго",          x: 87.2, y: 3.1,  w: 2.0, h: 2.9 },
+            { name: "гусь за жопу кусь",   x: 71.6, y: 41.1, w: 5.1, h: 6.8 },
+            { name: "Крипер",   x: 1.1,  y: 66.9, w: 2.0, h: 5.8 },
+            { name: "Аксолотль",       x: 8.4,  y: 79.0, w: 2.4, h: 3.5 },
+            { name: "холоунайт",     x: 18.2, y: 66.1, w: 2.0, h: 4.3 },
+            { name: "эндермэн",   x: 16.5, y: 33.1, w: 2.0, h: 5.1 },
+            { name: "Подсолнух",    x: 41.0, y: 67.6, w: 2.2, h: 4.5 },
+            { name: "акула из икеи",   x: 39.9, y: 6.8,  w: 5.1, h: 6.1 },
+            { name: "кошкамыш", x: 46.2, y: 69.6, w: 2.5, h: 5.5 },
+            { name: "зверинец",      x: 47.1, y: 90.2, w: 6.7, h: 9.4 },
+            { name: "Рос",      x: 86.5, y: 76.1, w: 2.3, h: 4.5 },
+            { name: "котейка",      x: 91.9, y: 58.6, w: 2.0, h: 4.5 }
+        ]
+    }
+};
+
 const PUZZLE_SIZE = 4;
 const PUZZLE_EMPTY = 15;
 const PUZZLE_DEFAULT_IMG = "canes.png";
 const PUZZLE_ANSWER = "собрано";
-const PUZZLE_DAY = 25;
+const PUZZLE_DAY = 30;
 
 let currentUser = JSON.parse(localStorage.getItem("lc_user") || "null");
 if (currentUser && !currentUser.token) {
@@ -79,7 +104,7 @@ const SHOP_ITEMS = [
     {
         id: "santa_hat",
         name: "Палитра «Долька Мандаринки»",
-        price: 40,
+        price: 20,
         type: "ui",
         typeLabel: "Стилизация ника",
         badge: "Style",
@@ -89,7 +114,7 @@ const SHOP_ITEMS = [
     {
         id: "candy_cane",
         name: "Палитра «Под Омелой»",
-        price: 40,
+        price: 20,
         type: "ui",
         typeLabel: "Стилизация ника",
         badge: "Style",
@@ -99,7 +124,7 @@ const SHOP_ITEMS = [
     {
         id: "merch_blob",
         name: "Новогодняя открытка «Санта-Гаст»",
-        price: 150,
+        price: 100,
         type: "merch",
         typeLabel: "Мерч",
         badge: "МЕРЧ",
@@ -616,6 +641,9 @@ function openTaskModal(task, isDone) {
     const isExpired = !isDone && !!task.expired;
     const noAttempts = !isDone && !isExpired && attemptsLeft <= 0;
     const puzzleTask = isPuzzleTask(task);
+    const findTask = isFindTask(task);
+
+    document.querySelector("#task-modal .modal").classList.toggle("modal-wide", findTask);
 
     const labelEl = document.getElementById("task-day-label");
     if (isDone) {
@@ -636,11 +664,12 @@ function openTaskModal(task, isDone) {
 
     const imgEl = document.getElementById("task-image");
     const puzzleWrap = document.getElementById("task-puzzle-wrap");
+    const findWrap = document.getElementById("task-find-wrap");
     const answerBlock = document.getElementById("task-answer-block");
     const fileEl = document.getElementById("task-file");
     const feedback = document.getElementById("task-feedback");
 
-    if (puzzleTask) {
+    if (puzzleTask || findTask) {
         imgEl.style.display = "none";
     } else if (task.image_url) {
         imgEl.src = task.image_url;
@@ -649,7 +678,7 @@ function openTaskModal(task, isDone) {
         imgEl.style.display = "none";
     }
 
-    if (task.file_url && !puzzleTask) {
+    if (task.file_url && !puzzleTask && !findTask) {
         fileEl.href = task.file_url;
         fileEl.innerText = "📎 " + (task.file_name || "Скачать файл задания");
         fileEl.style.display = "inline-flex";
@@ -660,24 +689,35 @@ function openTaskModal(task, isDone) {
     if (isDone) {
         answerBlock.style.display = "none";
         if (puzzleWrap) puzzleWrap.style.display = "none";
+        if (findWrap) findWrap.style.display = "none";
         feedback.style.color = "var(--lime)";
         feedback.innerText = "✅ Ты уже решил это задание и получил снежкоины!";
     } else if (isExpired) {
         answerBlock.style.display = "none";
         if (puzzleWrap) puzzleWrap.style.display = "none";
+        if (findWrap) findWrap.style.display = "none";
         feedback.style.color = "#f87171";
         feedback.innerText = "⏳ Время на выполнение этого задания истекло!";
     } else if (noAttempts) {
         answerBlock.style.display = "none";
         if (puzzleWrap) puzzleWrap.style.display = "none";
+        if (findWrap) findWrap.style.display = "none";
         feedback.style.color = "#f87171";
         feedback.innerText = "❌ Попытки закончились! Этот день больше недоступен.";
     } else if (puzzleTask) {
         answerBlock.style.display = "none";
+        if (findWrap) findWrap.style.display = "none";
         if (puzzleWrap) puzzleWrap.style.display = "block";
         initPuzzleForTask(task);
+    } else if (findTask) {
+        answerBlock.style.display = "none";
+        if (puzzleWrap) puzzleWrap.style.display = "none";
+        if (findWrap) findWrap.style.display = "block";
+        stopPuzzleTimer();
+        initFindForTask(task);
     } else {
         if (puzzleWrap) puzzleWrap.style.display = "none";
+        if (findWrap) findWrap.style.display = "none";
         answerBlock.style.display = "block";
         stopPuzzleTimer();
     }
@@ -1478,3 +1518,138 @@ function updatePuzzleStats() {
 
     animate();
 })();
+
+
+let findFound = new Set();
+let findSubmitting = false;
+
+function isFindTask(task) {
+    if (!task) return false;
+    return task.file_name === "find"
+        || (task.title || "").toLowerCase().includes("найди")
+        || task.day === FIND_DAY;
+}
+
+function initFindForTask(task) {
+    const imgEl = document.getElementById("find-img");
+    const spotsEl = document.getElementById("find-hotspots");
+    const fb = document.getElementById("find-feedback");
+    const countEl = document.getElementById("find-count");
+    const totalEl = document.getElementById("find-total");
+
+    if (!imgEl || !spotsEl) return;
+
+    findFound = new Set();
+    findSubmitting = false;
+    if (fb) { fb.innerText = ""; fb.style.color = ""; }
+
+    const cfg = FIND_CONFIGS[task.day] || { items: [] };
+    const items = cfg.items || [];
+
+    imgEl.onerror = () => { imgEl.onerror = null; imgEl.src = "beb.png"; };
+    imgEl.src = task.image_url || cfg.image_url || "findy.png";
+
+    totalEl.innerText = items.length;
+    countEl.innerText = 0;
+    spotsEl.innerHTML = "";
+
+    if (!items.length) {
+        if (fb) {
+            fb.style.color = "#f87171";
+            fb.innerText = "err";
+        }
+        return;
+    }
+
+    items.forEach((item, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "find-hotspot";
+        btn.dataset.idx = idx;
+        btn.title = item.name || "Предмет";
+        btn.style.left = `${item.x}%`;
+        btn.style.top = `${item.y}%`;
+        btn.style.width = `${item.w}%`;
+        btn.style.height = `${item.h}%`;
+        if (item.rot) btn.style.transform = `rotate(${item.rot}deg)`;
+
+        btn.onclick = () => onFindHotspotClick(idx, item, btn);
+        spotsEl.appendChild(btn);
+    });
+}
+
+function onFindHotspotClick(idx, item, btnEl) {
+    if (findFound.has(idx) || findSubmitting) return;
+
+    findFound.add(idx);
+    btnEl.classList.add("found");
+
+    const countEl = document.getElementById("find-count");
+    const fb = document.getElementById("find-feedback");
+    const total = (FIND_CONFIGS[activeTaskDay]?.items || []).length;
+
+    countEl.innerText = findFound.size;
+
+    if (findFound.size < total) {
+        if (fb) {
+            fb.style.color = "var(--lime)";
+            fb.innerText = `Найдено: ${item.name || "предмет"} (${findFound.size}/${total})`;
+            if (typeof replaceSnowflakes === "function") replaceSnowflakes(fb);
+        }
+    } else {
+        handleFindSolved();
+    }
+}
+
+async function handleFindSolved() {
+    if (findSubmitting) return;
+    findSubmitting = true;
+
+    const fb = document.getElementById("find-feedback");
+    if (fb) {
+        fb.style.color = "var(--lime)";
+        fb.innerText = "🎉Все предметы найдены!";
+    }
+
+    try {
+        const { data, error } = await sb.rpc("submit_answer", {
+            p_token: currentUser.token,
+            p_day: activeTaskDay,
+            p_answer: FIND_ANSWER
+        });
+
+        const taskFb = document.getElementById("task-feedback");
+
+        if (error || !data) {
+            if (fb) { fb.style.color = "#f87171"; fb.innerText = "Ошибка соединения с базой."; }
+            findSubmitting = false;
+            return;
+        }
+
+        if (data.status === "correct") {
+            currentUser.balance = data.balance;
+            localStorage.setItem("lc_user", JSON.stringify(currentUser));
+            updateUserUI();
+
+            if (fb) {
+                fb.style.color = "var(--lime)";
+                fb.innerText = `🎉 Верно! Начислено +${data.reward} ❄️`;
+            }
+            if (taskFb) {
+                taskFb.style.color = "var(--lime)";
+                taskFb.innerText = "✅ Задание выполнено!";
+            }
+
+            await loadAdventData();
+        } else {
+            if (fb) {
+                fb.style.color = "#f87171";
+                fb.innerText = data.msg || "Не удалось засчитать задание.";
+            }
+            findSubmitting = false;
+        }
+    } catch (e) {
+        if (fb) { fb.style.color = "#f87171"; fb.innerText = "Ошибка отправки."; }
+        findSubmitting = false;
+    }
+}

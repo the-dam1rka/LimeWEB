@@ -7,6 +7,9 @@
     <link rel="icon" href="beb.png"/>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script>
     <link rel="stylesheet" href="mog.css?v=22">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
 </head>
 <body>
 
@@ -675,10 +678,11 @@
                     id="task-reward">15</span>❄️)
             </button>
         </div>
-                <div id="task-find-wrap" style="display:none;">
+        <div id="task-find-wrap" style="display:none;">
             <div class="find-head">
                 <span style="color:var(--text-muted); font-size:13px;">Найди все спрятанные плюшевые игрушки!</span>
-                <span class="find-counter">Найдено: <strong id="find-count">0</strong> / <strong id="find-total">10</strong></span>
+                <span class="find-counter">Найдено: <strong id="find-count">0</strong> / <strong
+                        id="find-total">10</strong></span>
             </div>
             <div class="find-stage" id="find-stage">
                 <img id="find-img" src="" alt="Найди предметы"/>
@@ -686,7 +690,60 @@
             </div>
             <p id="find-feedback" style="margin-top:10px; font-size:13px; font-weight:600;"></p>
         </div>
-                <div id="task-puzzle-wrap" style="display:none;">
+
+               <div id="task-table-wrap" style="display:none;">
+            <h4 class="table-title">Таблица 1 • Дети</h4>
+            <div class="table-scroll">
+                <table class="data-table" id="childs-table">
+                    <thead>
+                        <tr>
+                            <th onclick="sortChildTable('name')">Имя</th>
+                            <th onclick="sortChildTable('age')">Возраст</th>
+                            <th onclick="sortChildTable('hobby')">Хобби</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+
+            <h4 class="table-title">Таблица 2 • Добрые дела</h4>
+            <div class="table-tools">
+                <input type="text" id="good-deeds-search"
+                       placeholder="Поиск по добрым делам..."
+                       oninput="renderGoodDeedsTable()"/>
+            </div>
+            <div class="table-scroll">
+                <table class="data-table" id="good-deeds-table">
+                    <thead>
+                        <tr>
+                            <th>Ребёнок</th>
+                            <th>Дело</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+
+            <h4 class="table-title">Таблица 3 • Злые дела</h4>
+            <div class="table-tools">
+                <input type="text" id="bad-deeds-search"
+                       placeholder="Поиск по злым делам..."
+                       oninput="renderBadDeedsTable()"/>
+            </div>
+            <div class="table-scroll">
+                <table class="data-table" id="bad-deeds-table">
+                    <thead>
+                        <tr>
+                            <th>Ребёнок</th>
+                            <th>Дело</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="task-puzzle-wrap" style="display:none;">
             <div class="puzzle-head">
                 <span style="color:var(--text-muted); font-size:13px;">Собери картинку по порядку (1 → 15)</span>
                 <span class="puzzle-stats-mini">
@@ -746,7 +803,8 @@
                     <div class="cosmetic-block">
                         <div style="font-size:14px; font-weight:700; margin-bottom:4px;">Привязать почту к аккаунту
                         </div>
-                        <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">Нужна, если вы вдруг забудете свой супер сложный пароль, точно не qwerty.</p>
+                        <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">Нужна, если вы вдруг
+                            забудете свой супер сложный пароль, точно не qwerty.</p>
                         <span id="email-reward-hint" style=" font-weight:700;">+10 ❄️ за подключение почты</span>
                         <input type="email" id="profile-email" placeholder="you@example.com"
                                style="margin-bottom:8px;"/>

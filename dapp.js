@@ -11,6 +11,230 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
 const SNOW_VARIANTS = {18: 3, 19: 2, 25: 1, 28: 2, 31: 1};
 const SNOWY_DAYS = new Set([18, 19, 25, 28, 31]);
 
+const TABLE_DAY = 25;
+const TABLE_RAW_DATA = {
+    children: [
+        {name: "Дамир", age: 17, hobby: "коллекционер"},
+        {name: "Макс", age: 11, hobby: "хоббихорсинг"},
+        {name: "Дарик", age: 4, hobby: "игра на нервах"},
+        {name: "Искандер", age: 16, hobby: "ковыряться в носу"},
+        {name: "Егор", age: 17, hobby: "походы в Burger King"},
+        {name: "Женя", age: 10, hobby: "плавание"},
+        {name: "Андрей", age: 17, hobby: "история"},
+        {name: "Лев", age: 79, hobby: "прапорщик"},
+        {name: "Ярослав Крючков", age: 14, hobby: "хоббихорсинг"},
+        {name: "Айдар", age: 14, hobby: "программирование"},
+        {name: "Миша", age: 12, hobby: "йога"},
+        {name: "Валера", age: 17, hobby: "бег"},
+        {name: "Олег", age: 14, hobby: "хоббихорсинг"},
+        {name: "Полина", age: 12, hobby: "музыка"}
+    ],
+    deeds: [
+        {child: "Егор", type: "good", deed: "мытьё посуды"},
+        {child: "Дарик", type: "bad", deed: "разлитая краска"},
+        {child: "Женя", type: "bad", deed: "сломанный стул"},
+        {child: "Олег", type: "good", deed: "мытьё пола"},
+        {child: "Айдар", type: "bad", deed: "порванная тетрадь"},
+        {child: "Миша", type: "good", deed: "чтение книги"},
+        {child: "Олег", type: "bad", deed: "прогул школы"},
+        {child: "Миша", type: "bad", deed: "обиженный кот"},
+        {child: "Миша", type: "bad", deed: "толчок одноклассника"},
+        {child: "Миша", type: "bad", deed: "порванная тетрадь"},
+        {child: "Айдар", type: "good", deed: "рисование открытки"},
+        {child: "Дарик", type: "good", deed: "мытьё пола"},
+        {child: "Миша", type: "good", deed: "помощь младшему"},
+        {child: "Валера", type: "bad", deed: "порванная тетрадь"},
+        {child: "Дамир", type: "good", deed: "сдача проекта"},
+        {child: "Полина", type: "bad", deed: "разлитая краска"},
+        {child: "Валера", type: "good", deed: "кормление собаки"},
+        {child: "Олег", type: "bad", deed: "опоздание на урок"},
+        {child: "Айдар", type: "bad", deed: "сломанный стул"},
+        {child: "Миша", type: "good", deed: "мытьё пола"},
+        {child: "Валера", type: "bad", deed: "невынесенный мусор"},
+        {child: "Ярослав Крючков", type: "good", deed: "мытьё посуды"},
+        {child: "Миша", type: "bad", deed: "обман родителей"},
+        {child: "Дамир", type: "good", deed: "мытьё посуды"},
+        {child: "Егор", type: "good", deed: "сдача проекта"},
+        {child: "Дамир", type: "bad", deed: "разлитая краска"},
+        {child: "Дарик", type: "bad", deed: "опоздание на урок"},
+        {child: "Полина", type: "bad", deed: "порванная тетрадь"},
+        {child: "Егор", type: "good", deed: "полив цветов"},
+        {child: "Лев", type: "good", deed: "уступка места в транспорте"},
+        {child: "Айдар", type: "bad", deed: "обман родителей"},
+        {child: "Макс", type: "bad", deed: "грубость учителю"},
+        {child: "Искандер", type: "bad", deed: "списанная контрольная"},
+        {child: "Женя", type: "bad", deed: "толчок одноклассника"},
+        {child: "Миша", type: "bad", deed: "опоздание на урок"},
+        {child: "Дарик", type: "bad", deed: "прогул школы"},
+        {child: "Дамир", type: "good", deed: "уборка комнаты"},
+        {child: "Андрей", type: "bad", deed: "разлитая краска"},
+        {child: "Дамир", type: "bad", deed: "невыполненное ДЗ"},
+        {child: "Лев", type: "good", deed: "помощь младшему"},
+        {child: "Олег", type: "good", deed: "чтение книги"},
+        {child: "Искандер", type: "good", deed: "перевести бабку через дорогу"},
+        {child: "Миша", type: "bad", deed: "невыполненное ДЗ"},
+        {child: "Искандер", type: "bad", deed: "забытая уборка класса"},
+        {child: "Егор", type: "bad", deed: "списанная контрольная"},
+        {child: "Макс", type: "bad", deed: "подстава друга"},
+        {child: "Женя", type: "bad", deed: "порванная тетрадь"},
+        {child: "Макс", type: "bad", deed: "обиженный кот"},
+        {child: "Олег", type: "good", deed: "уборка комнаты"},
+        {child: "Макс", type: "bad", deed: "разбитая ваза"},
+        {child: "Женя", type: "bad", deed: "прогул школы"},
+        {child: "Лев", type: "bad", deed: "обиженный кот"},
+        {child: "Ярослав Крючков", type: "bad", deed: "списанная контрольная"},
+        {child: "Макс", type: "bad", deed: "прогул школы"},
+        {child: "Егор", type: "good", deed: "чтение книги"},
+        {child: "Айдар", type: "bad", deed: "прогул школы"},
+        {child: "Ярослав Крючков", type: "bad", deed: "невыполненное ДЗ"},
+        {child: "Дамир", type: "bad", deed: "опоздание на урок"},
+        {child: "Олег", type: "bad", deed: "подстава друга"},
+        {child: "Андрей", type: "good", deed: "выступление на концерте"},
+        {child: "Лев", type: "bad", deed: "списанная контрольная"},
+        {child: "Макс", type: "bad", deed: "обман родителей"},
+        {child: "Искандер", type: "good", deed: "рисование открытки"},
+        {child: "Лев", type: "bad", deed: "подстава друга"},
+        {child: "Андрей", type: "good", deed: "уборка комнаты"},
+        {child: "Андрей", type: "bad", deed: "грубость учителю"},
+        {child: "Дарик", type: "bad", deed: "разбитая ваза"},
+        {child: "Олег", type: "good", deed: "помощь младшему"},
+        {child: "Валера", type: "bad", deed: "разлитая краска"},
+        {child: "Макс", type: "good", deed: "сдача проекта"},
+        {child: "Андрей", type: "bad", deed: "забытая уборка класса"},
+        {child: "Олег", type: "bad", deed: "списанная контрольная"},
+        {child: "Миша", type: "good", deed: "сдача проекта"},
+        {child: "Полина", type: "bad", deed: "сломанный стул"},
+        {child: "Миша", type: "bad", deed: "разлитая краска"},
+        {child: "Миша", type: "bad", deed: "разбитая ваза"},
+        {child: "Женя", type: "bad", deed: "невыполненное ДЗ"},
+        {child: "Олег", type: "bad", deed: "обиженный кот"},
+        {child: "Айдар", type: "bad", deed: "грубость учителю"},
+        {child: "Лев", type: "good", deed: "вынос мусора"},
+        {child: "Ярослав Крючков", type: "bad", deed: "невынесенный мусор"},
+        {child: "Женя", type: "good", deed: "полив цветов"},
+        {child: "Айдар", type: "bad", deed: "обиженный кот"},
+        {child: "Айдар", type: "bad", deed: "разбитая ваза"},
+        {child: "Дарик", type: "good", deed: "сдача проекта"},
+        {child: "Искандер", type: "bad", deed: "обиженный кот"},
+        {child: "Ярослав Крючков", type: "good", deed: "чтение книги"},
+        {child: "Искандер", type: "bad", deed: "опоздание на урок"},
+        {child: "Миша", type: "bad", deed: "прогул школы"},
+        {child: "Миша", type: "good", deed: "уборка комнаты"},
+        {child: "Валера", type: "good", deed: "чтение книги"},
+        {child: "Егор", type: "good", deed: "перевести бабку через дорогу"},
+        {child: "Лев", type: "bad", deed: "сломанный стул"},
+        {child: "Дарик", type: "bad", deed: "списанная контрольная"},
+        {child: "Ярослав Крючков", type: "bad", deed: "разлитая вода в зале"},
+        {child: "Полина", type: "bad", deed: "опоздание на урок"},
+        {child: "Ярослав Крючков", type: "bad", deed: "разбитая ваза"},
+        {child: "Дарик", type: "good", deed: "перевести бабку через дорогу"},
+        {child: "Андрей", type: "bad", deed: "опоздание на урок"},
+        {child: "Ярослав Крючков", type: "bad", deed: "опоздание на урок"},
+        {child: "Валера", type: "bad", deed: "опоздание на урок"},
+        {child: "Женя", type: "bad", deed: "обман родителей"},
+        {child: "Лев", type: "good", deed: "спасение корабля от астероидов"},
+        {child: "Искандер", type: "bad", deed: "невыполненное ДЗ"},
+        {child: "Айдар", type: "bad", deed: "невыполненное ДЗ"},
+        {child: "Олег", type: "bad", deed: "порванная тетрадь"},
+        {child: "Егор", type: "bad", deed: "опоздание на урок"},
+        {child: "Олег", type: "bad", deed: "разбитая ваза"},
+        {child: "Дарик", type: "bad", deed: "невыполненное ДЗ"},
+        {child: "Валера", type: "good", deed: "полив цветов"},
+        {child: "Лев", type: "bad", deed: "разбитая ваза"},
+        {child: "Дарик", type: "bad", deed: "обман родителей"},
+        {child: "Дарик", type: "bad", deed: "порванная тетрадь"},
+        {child: "Лев", type: "bad", deed: "бросок тортом"},
+        {child: "Ярослав Крючков", type: "good", deed: "полив цветов"},
+        {child: "Полина", type: "bad", deed: "обман родителей"},
+        {child: "Дарик", type: "good", deed: "помощь младшему"},
+        {child: "Валера", type: "good", deed: "уборка комнаты"},
+        {child: "Ярослав Крючков", type: "bad", deed: "порванная тетрадь"},
+        {child: "Егор", type: "good", deed: "помощь с математикой"},
+        {child: "Макс", type: "bad", deed: "сломанный стул"},
+        {child: "Полина", type: "good", deed: "мытьё пола"},
+        {child: "Егор", type: "bad", deed: "разлитая краска"},
+        {child: "Макс", type: "good", deed: "помощь младшему"},
+        {child: "Андрей", type: "bad", deed: "порванная тетрадь"},
+        {child: "Ярослав Крючков", type: "good", deed: "выпечка торта"},
+        {child: "Дарик", type: "bad", deed: "толчок одноклассника"},
+        {child: "Искандер", type: "bad", deed: "грубость учителю"},
+        {child: "Егор", type: "bad", deed: "невыполненное ДЗ"},
+        {child: "Женя", type: "good", deed: "кормление собаки"},
+        {child: "Женя", type: "bad", deed: "невынесенный мусор"},
+        {child: "Олег", type: "bad", deed: "грубость учителю"},
+        {child: "Полина", type: "bad", deed: "забытая уборка класса"},
+        {child: "Искандер", type: "bad", deed: "сломанный стул"},
+        {child: "Олег", type: "bad", deed: "невыполненное ДЗ"},
+        {child: "Айдар", type: "good", deed: "чтение книги"},
+        {child: "Валера", type: "bad", deed: "сломанный стул"},
+        {child: "Искандер", type: "bad", deed: "порванная тетрадь"},
+        {child: "Олег", type: "bad", deed: "обман родителей"},
+        {child: "Айдар", type: "good", deed: "полив цветов"},
+        {child: "Дамир", type: "good", deed: "полив цветов"},
+        {child: "Макс", type: "bad", deed: "порванная тетрадь"},
+        {child: "Лев", type: "bad", deed: "опоздание на урок"},
+        {child: "Полина", type: "good", deed: "чтение книги"},
+        {child: "Лев", type: "bad", deed: "прогул школы"},
+        {child: "Олег", type: "bad", deed: "невынесенный мусор"},
+        {child: "Олег", type: "good", deed: "сдача проекта"},
+        {child: "Валера", type: "bad", deed: "невыполненное ДЗ"},
+        {child: "Полина", type: "bad", deed: "невыполненное ДЗ"},
+        {child: "Айдар", type: "bad", deed: "списанная контрольная"},
+        {child: "Полина", type: "good", deed: "перевести бабку через дорогу"},
+        {child: "Олег", type: "good", deed: "перевести бабку через дорогу"},
+        {child: "Женя", type: "good", deed: "сдача проекта"},
+        {child: "Макс", type: "good", deed: "уборка комнаты"},
+        {child: "Макс", type: "good", deed: "перевести бабку через дорогу"},
+        {child: "Лев", type: "bad", deed: "невыполненное ДЗ"},
+        {child: "Олег", type: "bad", deed: "сломанный стул"},
+        {child: "Женя", type: "good", deed: "мытьё пола"},
+        {child: "Миша", type: "bad", deed: "подстава друга"},
+        {child: "Андрей", type: "good", deed: "чтение книги"},
+        {child: "Ярослав Крючков", type: "good", deed: "сдача проекта"},
+        {child: "Полина", type: "good", deed: "уборка комнаты"},
+        {child: "Дамир", type: "bad", deed: "невынесенный мусор"},
+        {child: "Макс", type: "bad", deed: "списанная контрольная"},
+        {child: "Макс", type: "good", deed: "полив цветов"},
+        {child: "Андрей", type: "good", deed: "перевести бабку через дорогу"},
+        {child: "Полина", type: "bad", deed: "грубость учителю"}
+    ]
+};
+
+
+function buildTableConfig(raw) {
+    const counts = {};
+    raw.children.forEach(c => counts[c.name] = {good: 0, bad: 0});
+
+    const goodDeeds = [];
+    const badDeeds = [];
+
+    raw.deeds.forEach(d => {
+        if (!counts[d.child]) counts[d.child] = {good: 0, bad: 0};
+        if (d.type === "good") {
+            counts[d.child].good++;
+            goodDeeds.push(d);
+        } else {
+            counts[d.child].bad++;
+            badDeeds.push(d);
+        }
+    });
+
+    const children = raw.children.map(c => ({
+        ...c,
+        good: counts[c.name].good,
+        bad: counts[c.name].bad
+    }));
+
+    return {children, goodDeeds, badDeeds};
+}
+
+const TABLE_CONFIGS = {
+    [TABLE_DAY]: buildTableConfig(TABLE_RAW_DATA)
+};
+
+let tableSortField = null;
+let tableSortAsc = true;
+
 
 const PAGE_TO_SLUG = {
     "home": "",
@@ -46,19 +270,19 @@ const FIND_CONFIGS = {
     24: {
         image_url: "findy.png",
         items: [
-            { name: "рэд",        x: 69.4, y: 8.0,  w: 2.0, h: 4.3 },
-            { name: "дуолинго",          x: 87.2, y: 3.1,  w: 2.0, h: 2.9 },
-            { name: "гусь за жопу кусь",   x: 71.6, y: 41.1, w: 5.1, h: 6.8 },
-            { name: "Крипер",   x: 1.1,  y: 66.9, w: 2.0, h: 5.8 },
-            { name: "Аксолотль",       x: 8.4,  y: 79.0, w: 2.4, h: 3.5 },
-            { name: "холоунайт",     x: 18.2, y: 66.1, w: 2.0, h: 4.3 },
-            { name: "эндермэн",   x: 16.5, y: 33.1, w: 2.0, h: 5.1 },
-            { name: "Подсолнух",    x: 41.0, y: 67.6, w: 2.2, h: 4.5 },
-            { name: "акула из икеи",   x: 39.9, y: 6.8,  w: 5.1, h: 6.1 },
-            { name: "кошкамыш", x: 46.2, y: 69.6, w: 2.5, h: 5.5 },
-            { name: "зверинец",      x: 47.1, y: 90.2, w: 6.7, h: 9.4 },
-            { name: "Рос",      x: 86.5, y: 76.1, w: 2.3, h: 4.5 },
-            { name: "котейка",      x: 91.9, y: 58.6, w: 2.0, h: 4.5 }
+            {name: "рэд", x: 69.4, y: 8.0, w: 2.0, h: 4.3},
+            {name: "дуолинго", x: 87.2, y: 3.1, w: 2.0, h: 2.9},
+            {name: "гусь за жопу кусь", x: 71.6, y: 41.1, w: 5.1, h: 6.8},
+            {name: "Крипер", x: 1.1, y: 66.9, w: 2.0, h: 5.8},
+            {name: "Аксолотль", x: 8.4, y: 79.0, w: 2.4, h: 3.5},
+            {name: "холоунайт", x: 18.2, y: 66.1, w: 2.0, h: 4.3},
+            {name: "эндермэн", x: 16.5, y: 33.1, w: 2.0, h: 5.1},
+            {name: "Подсолнух", x: 41.0, y: 67.6, w: 2.2, h: 4.5},
+            {name: "акула из икеи", x: 39.9, y: 6.8, w: 5.1, h: 6.1},
+            {name: "кошкамыш", x: 46.2, y: 69.6, w: 2.5, h: 5.5},
+            {name: "зверинец", x: 47.1, y: 90.2, w: 6.7, h: 9.4},
+            {name: "Рос", x: 86.5, y: 76.1, w: 2.3, h: 4.5},
+            {name: "котейка", x: 91.9, y: 58.6, w: 2.0, h: 4.5}
         ]
     }
 };
@@ -104,7 +328,7 @@ const SHOP_ITEMS = [
     {
         id: "santa_hat",
         name: "Палитра «Долька Мандаринки»",
-        price: 40,
+        price: 20,
         type: "ui",
         typeLabel: "Стилизация ника",
         badge: "Style",
@@ -114,7 +338,7 @@ const SHOP_ITEMS = [
     {
         id: "candy_cane",
         name: "Палитра «Под Омелой»",
-        price: 40,
+        price: 20,
         type: "ui",
         typeLabel: "Стилизация ника",
         badge: "Style",
@@ -124,7 +348,7 @@ const SHOP_ITEMS = [
     {
         id: "merch_blob",
         name: "Новогодняя открытка «Санта-Гаст»",
-        price: 150,
+        price: 100,
         type: "merch",
         typeLabel: "Мерч",
         badge: "МЕРЧ",
@@ -642,8 +866,9 @@ function openTaskModal(task, isDone) {
     const noAttempts = !isDone && !isExpired && attemptsLeft <= 0;
     const puzzleTask = isPuzzleTask(task);
     const findTask = isFindTask(task);
+    const tableTask = isTableTask(task);
 
-    document.querySelector("#task-modal .modal").classList.toggle("modal-wide", findTask);
+    document.querySelector("#task-modal .modal").classList.toggle("modal-wide", findTask || tableTask);
 
     const labelEl = document.getElementById("task-day-label");
     if (isDone) {
@@ -657,7 +882,7 @@ function openTaskModal(task, isDone) {
     }
 
     document.getElementById("task-title").innerText = task.title;
-    document.getElementById("task-question").innerText = task.question;
+    setTaskQuestion(task.question);
     document.getElementById("task-reward").innerText = task.reward;
     document.getElementById("task-feedback").innerText = "";
     document.getElementById("task-answer-input").value = "";
@@ -665,11 +890,12 @@ function openTaskModal(task, isDone) {
     const imgEl = document.getElementById("task-image");
     const puzzleWrap = document.getElementById("task-puzzle-wrap");
     const findWrap = document.getElementById("task-find-wrap");
+    const tableWrap = document.getElementById("task-table-wrap");
     const answerBlock = document.getElementById("task-answer-block");
     const fileEl = document.getElementById("task-file");
     const feedback = document.getElementById("task-feedback");
 
-    if (puzzleTask || findTask) {
+    if (puzzleTask || findTask || tableTask) {
         imgEl.style.display = "none";
     } else if (task.image_url) {
         imgEl.src = task.image_url;
@@ -690,34 +916,47 @@ function openTaskModal(task, isDone) {
         answerBlock.style.display = "none";
         if (puzzleWrap) puzzleWrap.style.display = "none";
         if (findWrap) findWrap.style.display = "none";
+        if (tableWrap) tableWrap.style.display = "none";
         feedback.style.color = "var(--lime)";
         feedback.innerText = "✅ Ты уже решил это задание и получил снежкоины!";
     } else if (isExpired) {
         answerBlock.style.display = "none";
         if (puzzleWrap) puzzleWrap.style.display = "none";
         if (findWrap) findWrap.style.display = "none";
+        if (tableWrap) tableWrap.style.display = "none";
         feedback.style.color = "#f87171";
         feedback.innerText = "⏳ Время на выполнение этого задания истекло!";
     } else if (noAttempts) {
         answerBlock.style.display = "none";
         if (puzzleWrap) puzzleWrap.style.display = "none";
         if (findWrap) findWrap.style.display = "none";
+        if (tableWrap) tableWrap.style.display = "none";
         feedback.style.color = "#f87171";
         feedback.innerText = "❌ Попытки закончились! Этот день больше недоступен.";
     } else if (puzzleTask) {
         answerBlock.style.display = "none";
         if (findWrap) findWrap.style.display = "none";
+        if (tableWrap) tableWrap.style.display = "none";
         if (puzzleWrap) puzzleWrap.style.display = "block";
         initPuzzleForTask(task);
     } else if (findTask) {
         answerBlock.style.display = "none";
         if (puzzleWrap) puzzleWrap.style.display = "none";
+        if (tableWrap) tableWrap.style.display = "none";
         if (findWrap) findWrap.style.display = "block";
         stopPuzzleTimer();
         initFindForTask(task);
+    } else if (tableTask) {
+        if (puzzleWrap) puzzleWrap.style.display = "none";
+        if (findWrap) findWrap.style.display = "none";
+        if (tableWrap) tableWrap.style.display = "block";
+        answerBlock.style.display = "block"; // поле для ввода имени!
+        stopPuzzleTimer();
+        initTableForTask(task);
     } else {
         if (puzzleWrap) puzzleWrap.style.display = "none";
         if (findWrap) findWrap.style.display = "none";
+        if (tableWrap) tableWrap.style.display = "none";
         answerBlock.style.display = "block";
         stopPuzzleTimer();
     }
@@ -1541,12 +1780,18 @@ function initFindForTask(task) {
 
     findFound = new Set();
     findSubmitting = false;
-    if (fb) { fb.innerText = ""; fb.style.color = ""; }
+    if (fb) {
+        fb.innerText = "";
+        fb.style.color = "";
+    }
 
-    const cfg = FIND_CONFIGS[task.day] || { items: [] };
+    const cfg = FIND_CONFIGS[task.day] || {items: []};
     const items = cfg.items || [];
 
-    imgEl.onerror = () => { imgEl.onerror = null; imgEl.src = "beb.png"; };
+    imgEl.onerror = () => {
+        imgEl.onerror = null;
+        imgEl.src = "beb.png";
+    };
     imgEl.src = task.image_url || cfg.image_url || "findy.png";
 
     totalEl.innerText = items.length;
@@ -1612,7 +1857,7 @@ async function handleFindSolved() {
     }
 
     try {
-        const { data, error } = await sb.rpc("submit_answer", {
+        const {data, error} = await sb.rpc("submit_answer", {
             p_token: currentUser.token,
             p_day: activeTaskDay,
             p_answer: FIND_ANSWER
@@ -1621,7 +1866,10 @@ async function handleFindSolved() {
         const taskFb = document.getElementById("task-feedback");
 
         if (error || !data) {
-            if (fb) { fb.style.color = "#f87171"; fb.innerText = "Ошибка соединения с базой."; }
+            if (fb) {
+                fb.style.color = "#f87171";
+                fb.innerText = "Ошибка соединения с базой.";
+            }
             findSubmitting = false;
             return;
         }
@@ -1649,7 +1897,144 @@ async function handleFindSolved() {
             findSubmitting = false;
         }
     } catch (e) {
-        if (fb) { fb.style.color = "#f87171"; fb.innerText = "Ошибка отправки."; }
+        if (fb) {
+            fb.style.color = "#f87171";
+            fb.innerText = "Ошибка отправки.";
+        }
         findSubmitting = false;
+    }
+}
+
+function isTableTask(task) {
+    if (!task) return false;
+    return task.file_name === "table"
+        || (task.title || "").toLowerCase().includes("таблиц")
+        || task.day === TABLE_DAY;
+}
+
+function initTableForTask(task) {
+    const cfg = TABLE_CONFIGS[task.day] || TABLE_CONFIGS[TABLE_DAY] || {children: [], goodDeeds: [], badDeeds: []};
+
+    const goodSearch = document.getElementById("good-deeds-search");
+    const badSearch = document.getElementById("bad-deeds-search");
+    if (goodSearch) goodSearch.value = "";
+    if (badSearch) badSearch.value = "";
+
+    tableSortField = null;
+    tableSortAsc = true;
+
+    renderAllTables(cfg);
+}
+
+function renderAllTables(cfgOverride) {
+    const cfg = cfgOverride || TABLE_CONFIGS[activeTaskDay] || TABLE_CONFIGS[TABLE_DAY] || {
+        children: [],
+        goodDeeds: [],
+        badDeeds: []
+    };
+    renderChildTable(cfg);
+    renderGoodDeedsTable(cfg);
+    renderBadDeedsTable(cfg);
+}
+
+function sortChildTable(field) {
+    if (tableSortField === field) tableSortAsc = !tableSortAsc;
+    else {
+        tableSortField = field;
+        tableSortAsc = true;
+    }
+    renderChildTable();
+}
+
+function renderChildTable(cfgOverride) {
+    const cfg = cfgOverride || TABLE_CONFIGS[activeTaskDay] || TABLE_CONFIGS[TABLE_DAY] || {children: []};
+    const tbody = document.querySelector("#childs-table tbody");
+    if (!tbody) return;
+
+    const rows = [...(cfg.children || [])];
+
+    if (tableSortField) {
+        rows.sort((a, b) => {
+            let va = a[tableSortField];
+            let vb = b[tableSortField];
+            if (typeof va === "string") va = va.toLowerCase();
+            if (typeof vb === "string") vb = vb.toLowerCase();
+            if (va < vb) return tableSortAsc ? -1 : 1;
+            if (va > vb) return tableSortAsc ? 1 : -1;
+            return 0;
+        });
+    }
+
+    tbody.innerHTML = rows.map(r => `
+        <tr>
+            <td>${r.name}</td>
+            <td>${r.age}</td>
+            <td>${r.hobby}</td>
+        </tr>
+    `).join("");
+}
+
+function renderGoodDeedsTable(cfgOverride) {
+    const cfg = cfgOverride || TABLE_CONFIGS[activeTaskDay] || TABLE_CONFIGS[TABLE_DAY] || {goodDeeds: []};
+    const tbody = document.querySelector("#good-deeds-table tbody");
+    if (!tbody) return;
+
+    const q = (document.getElementById("good-deeds-search")?.value || "").trim().toLowerCase();
+    let rows = [...(cfg.goodDeeds || [])];
+
+    if (q) {
+        rows = rows.filter(d =>
+            d.child.toLowerCase().includes(q) ||
+            d.deed.toLowerCase().includes(q)
+        );
+    }
+
+    tbody.innerHTML = rows.map(d => `
+        <tr>
+            <td>${d.child}</td>
+            <td>${d.deed}</td>
+        </tr>
+    `).join("");
+}
+
+function renderBadDeedsTable(cfgOverride) {
+    const cfg = cfgOverride || TABLE_CONFIGS[activeTaskDay] || TABLE_CONFIGS[TABLE_DAY] || {badDeeds: []};
+    const tbody = document.querySelector("#bad-deeds-table tbody");
+    if (!tbody) return;
+
+    const q = (document.getElementById("bad-deeds-search")?.value || "").trim().toLowerCase();
+    let rows = [...(cfg.badDeeds || [])];
+
+    if (q) {
+        rows = rows.filter(d =>
+            d.child.toLowerCase().includes(q) ||
+            d.deed.toLowerCase().includes(q)
+        );
+    }
+
+    tbody.innerHTML = rows.map(d => `
+        <tr>
+            <td>${d.child}</td>
+            <td>${d.deed}</td>
+        </tr>
+    `).join("");
+}
+
+function setTaskQuestion(text) {
+    const el = document.getElementById("task-question");
+    if (!el) return;
+
+    el.textContent = text || "";
+
+    if (typeof renderMathInElement === "function") {
+        renderMathInElement(el, {
+            delimiters: [
+                {left: "$$", right: "$$", display: true},
+                {left: "$", right: "$", display: false},
+                {left: "\\[", right: "\\]", display: true},
+                {left: "\\(", right: "\\)", display: false}
+            ],
+            throwOnError: false
+        });
     }
 }

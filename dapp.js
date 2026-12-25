@@ -313,71 +313,7 @@ const GRADIENTS = [
     {id: "santa_hat", name: "Палитра «Долька Мандаринки»", css: "nick-grad-santa_hat"},
     {id: "candy_cane", name: "Палитра «Под Омелой»", css: "nick-grad-candy_cane"}
 ];
-
-const SHOP_ITEMS = [
-    {
-        id: "wreath",
-        name: "Рождественский Ободок",
-        price: 15,
-        type: "accessory",
-        typeLabel: "Украшение аватара",
-        badge: "Accessory",
-        desc: "Когда-то эти рога пренадлежали самому шустрому оленю из банды Санты Клауса, но теперь они тут и будут скрашивать ваши дни!",
-        img: "gg.png"
-    },
-    {
-        id: "santa_hat",
-        name: "Палитра «Долька Мандаринки»",
-        price: 40,
-        type: "ui",
-        typeLabel: "Стилизация ника",
-        badge: "Style",
-        desc: "Только с голоду не перепутайте реальный мандарин и ваш ник!",
-        img: "gr1.png"
-    },
-    {
-        id: "candy_cane",
-        name: "Палитра «Под Омелой»",
-        price: 40,
-        type: "ui",
-        typeLabel: "Стилизация ника",
-        badge: "Style",
-        desc: "А если вы окажетесь вдвоем?",
-        img: "gr2.png"
-    },
-    {
-        id: "merch_blob",
-        name: "Новогодняя открытка «Санта-Гаст»",
-        price: 150,
-        type: "merch",
-        typeLabel: "Мерч",
-        badge: "МЕРЧ",
-        desc: "Реальная открытка, которую можно потрогать в руках. Подробности после покупки",
-        img: "fsf.png"
-    },
-    {
-        id: "star",
-        name: "Бэйдж «Звезда»",
-        price: 75,
-        type: "ui",
-        typeLabel: "Бэйджик",
-        badge: "Style",
-        desc: "Жёлтая звёздочка перед вашим ником будет освещать вам путь!",
-        img: "star12.png"
-    },
-    {
-        id: "tree2",
-        name: "Откроется позже",
-        price: 999,
-        type: "merch",
-        typeLabel: "???",
-        badge: "Скоро",
-        desc: "Неизвестно..",
-        img: "vop.png",
-        soon: true
-    }
-];
-
+let SHOP_ITEMS = [];
 const SEASONS_DATA = {
     1: {
         title: "ЛаймКрафт: Начало истории",
@@ -413,10 +349,11 @@ const SEASONS_DATA = {
     }
 };
 
-function initApp() {
+async function initApp() {
     updateUserUI();
     updateEmailHint();
     selectSeason(1, document.querySelector(".season-tab"));
+    await loadShopItems();
     renderShopGrid();
     initCraftImages();
 
@@ -529,8 +466,9 @@ function openModal(id) {
 
 function closeModal(id) {
     document.getElementById(id).classList.remove("open");
-    if (id === "task-modal" && typeof stopPuzzleTimer === "function") {
-        stopPuzzleTimer();
+    if (id === "task-modal") {
+        if (typeof stopPuzzleTimer === "function") stopPuzzleTimer();
+        if (typeof stopGraphAnimation === "function") stopGraphAnimation();
     }
 }
 
@@ -867,8 +805,9 @@ function openTaskModal(task, isDone) {
     const puzzleTask = isPuzzleTask(task);
     const findTask = isFindTask(task);
     const tableTask = isTableTask(task);
+    const graphTask = isGraphTask(task);
 
-    document.querySelector("#task-modal .modal").classList.toggle("modal-wide", findTask || tableTask);
+    document.querySelector("#task-modal .modal").classList.toggle("modal-wide", findTask || tableTask || graphTask);
 
     const labelEl = document.getElementById("task-day-label");
     if (isDone) {
@@ -891,11 +830,12 @@ function openTaskModal(task, isDone) {
     const puzzleWrap = document.getElementById("task-puzzle-wrap");
     const findWrap = document.getElementById("task-find-wrap");
     const tableWrap = document.getElementById("task-table-wrap");
+    const graphWrap = document.getElementById("task-graph-wrap");
     const answerBlock = document.getElementById("task-answer-block");
     const fileEl = document.getElementById("task-file");
     const feedback = document.getElementById("task-feedback");
 
-    if (puzzleTask || findTask || tableTask) {
+    if (puzzleTask || findTask || tableTask || graphTask) {
         imgEl.style.display = "none";
     } else if (task.image_url) {
         imgEl.src = task.image_url;
@@ -904,7 +844,7 @@ function openTaskModal(task, isDone) {
         imgEl.style.display = "none";
     }
 
-    if (task.file_url && !puzzleTask && !findTask) {
+    if (task.file_url) {
         fileEl.href = task.file_url;
         fileEl.innerText = "📎 " + (task.file_name || "Скачать файл задания");
         fileEl.style.display = "inline-flex";
@@ -917,6 +857,7 @@ function openTaskModal(task, isDone) {
         if (puzzleWrap) puzzleWrap.style.display = "none";
         if (findWrap) findWrap.style.display = "none";
         if (tableWrap) tableWrap.style.display = "none";
+        if (graphWrap) graphWrap.style.display = "none";
         feedback.style.color = "var(--lime)";
         feedback.innerText = "✅ Ты уже решил это задание и получил снежкоины!";
     } else if (isExpired) {
@@ -924,6 +865,7 @@ function openTaskModal(task, isDone) {
         if (puzzleWrap) puzzleWrap.style.display = "none";
         if (findWrap) findWrap.style.display = "none";
         if (tableWrap) tableWrap.style.display = "none";
+        if (graphWrap) graphWrap.style.display = "none";
         feedback.style.color = "#f87171";
         feedback.innerText = "⏳ Время на выполнение этого задания истекло!";
     } else if (noAttempts) {
@@ -931,18 +873,21 @@ function openTaskModal(task, isDone) {
         if (puzzleWrap) puzzleWrap.style.display = "none";
         if (findWrap) findWrap.style.display = "none";
         if (tableWrap) tableWrap.style.display = "none";
+        if (graphWrap) graphWrap.style.display = "none";
         feedback.style.color = "#f87171";
         feedback.innerText = "❌ Попытки закончились! Этот день больше недоступен.";
     } else if (puzzleTask) {
         answerBlock.style.display = "none";
         if (findWrap) findWrap.style.display = "none";
         if (tableWrap) tableWrap.style.display = "none";
+        if (graphWrap) graphWrap.style.display = "none";
         if (puzzleWrap) puzzleWrap.style.display = "block";
         initPuzzleForTask(task);
     } else if (findTask) {
         answerBlock.style.display = "none";
         if (puzzleWrap) puzzleWrap.style.display = "none";
         if (tableWrap) tableWrap.style.display = "none";
+        if (graphWrap) graphWrap.style.display = "none";
         if (findWrap) findWrap.style.display = "block";
         stopPuzzleTimer();
         initFindForTask(task);
@@ -950,13 +895,23 @@ function openTaskModal(task, isDone) {
         if (puzzleWrap) puzzleWrap.style.display = "none";
         if (findWrap) findWrap.style.display = "none";
         if (tableWrap) tableWrap.style.display = "block";
-        answerBlock.style.display = "block"; // поле для ввода имени!
+        if (graphWrap) graphWrap.style.display = "none";
+        answerBlock.style.display = "block";
         stopPuzzleTimer();
         initTableForTask(task);
+    } else if (graphTask) {
+        if (puzzleWrap) puzzleWrap.style.display = "none";
+        if (findWrap) findWrap.style.display = "none";
+        if (tableWrap) tableWrap.style.display = "none";
+        if (graphWrap) graphWrap.style.display = "block";
+        answerBlock.style.display = "none";
+        stopPuzzleTimer();
+        initGraphForTask(task);
     } else {
         if (puzzleWrap) puzzleWrap.style.display = "none";
         if (findWrap) findWrap.style.display = "none";
         if (tableWrap) tableWrap.style.display = "none";
+        if (graphWrap) graphWrap.style.display = "none";
         answerBlock.style.display = "block";
         stopPuzzleTimer();
     }
@@ -2037,4 +1992,583 @@ function setTaskQuestion(text) {
             throwOnError: false
         });
     }
+}
+
+async function loadShopItems() {
+    const {data, error} = await sb.rpc("get_shop_items");
+    if (!error && Array.isArray(data)) {
+        SHOP_ITEMS = data;
+    } else {
+        console.error("get_shop_items error:", error);
+    }
+}
+
+
+/* ===== Задание «Сбей пингвина» ===== */
+const GRAPH_ANSWER = "сбит";
+const GRAPH_DAY = -1;
+
+const GRAPH_WAVES = [
+    {x: -4, y: 3},
+    {x: 2, y: -2},
+    {x: 5, y: 4}
+];
+
+// Стены для каждой волны (координаты в единицах графика)
+const GRAPH_WALLS = [
+    // волна 1: пингвин (-4, 3)
+    [
+        {x: -8, y: -1, w: 2, h: 5},
+        {x: 2, y: 1, w: 1.5, h: 6}
+    ],
+    // волна 2: пингвин (2, -2)
+    [
+        {x: -3, y: -4, w: 2, h: 5}
+    ],
+    // волна 3: пингвин (5, 4)
+    [
+        {x: 1, y: 0, w: 2, h: 5},
+        {x: 7, y: -2, w: 1.5, h: 5}
+    ]
+];
+
+let graphWave = 0;
+let graphPoints = [];
+let graphAnimating = false;
+let graphAnimFrame = null;
+let graphPenguin = null;
+let graphSubmitting = false;
+let graphSolved = false;
+let graphProgress = 1;
+let graphBlockedThisShot = false;
+let graphUsedFormulas = [];
+
+function isGraphTask(task) {
+    if (!task) return false;
+    return task.file_name === "graph"
+        || (task.title || "").toLowerCase().includes("график")
+        || (task.title || "").toLowerCase().includes("пингвин")
+        || task.day === GRAPH_DAY;
+}
+
+function toggleGraphHelp() {
+    const el = document.getElementById("graph-help");
+    if (!el) return;
+    el.style.display = el.style.display === "none" ? "block" : "none";
+}
+
+function initGraphForTask(task) {
+    graphWave = 0;
+    graphPoints = [];
+    graphAnimating = false;
+    graphPenguin = null;
+    graphSubmitting = false;
+    graphSolved = false;
+    graphProgress = 1;
+    graphBlockedThisShot = false;
+    graphUsedFormulas = [];
+
+    const waveEl = document.getElementById("graph-wave");
+    if (waveEl) waveEl.innerText = "1";
+    const fb = document.getElementById("graph-feedback");
+    if (fb) {
+        fb.innerText = "";
+        fb.style.color = "";
+    }
+    const inp = document.getElementById("graph-input");
+    if (inp) inp.value = "";
+    const help = document.getElementById("graph-help");
+    if (help) help.style.display = "none";
+
+    startGraphWave();
+}
+
+function startGraphWave() {
+    if (graphWave >= GRAPH_WAVES.length) {
+        finishGraphTask();
+        return;
+    }
+    const w = GRAPH_WAVES[graphWave];
+    graphPenguin = {x: w.x, y: w.y, alive: true};
+    const waveEl = document.getElementById("graph-wave");
+    if (waveEl) waveEl.innerText = String(graphWave + 1);
+    graphPoints = [];
+    graphProgress = 1;
+    graphBlockedThisShot = false;
+    drawGraph();
+}
+
+function isPointInWall(p, walls) {
+    if (!p || p.y === null) return false;
+    return walls.some(w =>
+        p.x >= w.x && p.x <= w.x + w.w &&
+        p.y >= w.y && p.y <= w.y + w.h
+    );
+}
+
+function clipPointsAtWalls(points, walls) {
+    const out = [];
+    let blocked = false;
+    for (const p of points) {
+        if (isPointInWall(p, walls)) {
+            blocked = true;
+            break;
+        }
+        out.push(p);
+    }
+    return {points: out, blocked};
+}
+
+function drawGraph() {
+    const canvas = document.getElementById("graph-canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width, H = canvas.height;
+    const cx = W / 2, cy = H / 2;
+    const scale = W / 20;
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#0c1016";
+    ctx.fillRect(0, 0, W, H);
+
+    // сетка
+    ctx.strokeStyle = "rgba(38,48,61,0.6)";
+    ctx.lineWidth = 1;
+    for (let i = -10; i <= 10; i++) {
+        const px = cx + i * scale;
+        const py = cy + i * scale;
+        ctx.beginPath();
+        ctx.moveTo(px, 0);
+        ctx.lineTo(px, H);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, py);
+        ctx.lineTo(W, py);
+        ctx.stroke();
+    }
+
+    // оси
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, cy);
+    ctx.lineTo(W, cy);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx, 0);
+    ctx.lineTo(cx, H);
+    ctx.stroke();
+
+    // стрелки
+    ctx.fillStyle = "#94a3b8";
+    ctx.beginPath();
+    ctx.moveTo(W, cy);
+    ctx.lineTo(W - 8, cy - 4);
+    ctx.lineTo(W - 8, cy + 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx, 0);
+    ctx.lineTo(cx - 4, 8);
+    ctx.lineTo(cx + 4, 8);
+    ctx.fill();
+
+    // подписи осей
+    ctx.font = "10px sans-serif";
+    ctx.fillStyle = "#94a3b8";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    for (let i = -10; i <= 10; i += 2) {
+        if (i === 0) continue;
+        const px = cx + i * scale;
+        ctx.fillText(String(i), px, cy + 4);
+    }
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    for (let i = -10; i <= 10; i += 2) {
+        if (i === 0) continue;
+        const py = cy - i * scale;
+        ctx.fillText(String(i), cx - 4, py);
+    }
+
+    // стены текущей волны
+    const walls = GRAPH_WALLS[graphWave] || [];
+    ctx.fillStyle = "rgba(239, 68, 68, 0.28)";
+    ctx.strokeStyle = "#ef4444";
+    ctx.lineWidth = 1.5;
+    for (const w of walls) {
+        const px = cx + w.x * scale;
+        const py = cy - (w.y + w.h) * scale;
+        const pw = w.w * scale;
+        const ph = w.h * scale;
+        ctx.fillRect(px, py, pw, ph);
+        ctx.strokeRect(px, py, pw, ph);
+    }
+
+    // график
+    if (graphPoints.length) {
+        ctx.strokeStyle = "#84cc16";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        let started = false;
+        const count = Math.floor(graphPoints.length * graphProgress);
+        for (let i = 0; i < count; i++) {
+            const p = graphPoints[i];
+            if (!p || p.y === null) {
+                started = false;
+                continue;
+            }
+            const px = cx + p.x * scale;
+            const py = cy - p.y * scale;
+            if (!isFinite(px) || !isFinite(py)) {
+                started = false;
+                continue;
+            }
+            if (!started) {
+                ctx.moveTo(px, py);
+                started = true;
+            } else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+    }
+
+    // пингвин
+    if (graphPenguin && graphPenguin.alive) {
+        const px = cx + graphPenguin.x * scale;
+        const py = cy - graphPenguin.y * scale;
+        ctx.font = "28px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("🐧", px, py);
+    }
+}
+
+function fireGraph() {
+    if (graphAnimating || graphSubmitting || graphSolved) return;
+    const inp = document.getElementById("graph-input");
+    const fb = document.getElementById("graph-feedback");
+    const expr = (inp?.value || "").trim();
+    if (!expr) {
+        if (fb) {
+            fb.style.color = "#f87171";
+            fb.innerText = "Введи уравнение, например y = x^2";
+        }
+        return;
+    }
+
+    const pts = [];
+    for (let x = -10; x <= 10; x += 0.05) {
+        let y;
+        try {
+            y = evaluateExpression(expr, x);
+        } catch (e) {
+            if (fb) {
+                fb.style.color = "#f87171";
+                fb.innerText = "Ошибка в формуле: " + e.message;
+            }
+            return;
+        }
+        if (typeof y !== "number" || !isFinite(y)) y = null;
+        pts.push({x, y});
+    }
+
+    if (!pts.some(p => p.y !== null)) {
+        if (fb) {
+            fb.style.color = "#f87171";
+            fb.innerText = "Функция нигде не определена.";
+        }
+        return;
+    }
+
+    const walls = GRAPH_WALLS[graphWave] || [];
+    const clip = clipPointsAtWalls(pts, walls);
+    graphBlockedThisShot = clip.blocked;
+
+    if (!clip.points.some(p => p.y !== null)) {
+        if (fb) {
+            fb.style.color = "#f87171";
+            fb.innerText = "Стена полностью блокирует выстрел!";
+        }
+        return;
+    }
+
+    graphPoints = clip.points;
+    graphProgress = 0;
+    graphAnimating = true;
+    if (fb) {
+        fb.style.color = "var(--text-muted)";
+        fb.innerText = "Строим график...";
+    }
+
+    const start = performance.now();
+    const duration = 800;
+
+    function step(now) {
+        if (!graphAnimating) return;
+        const t = Math.min(1, (now - start) / duration);
+        graphProgress = t;
+        drawGraph();
+        if (t < 1) {
+            graphAnimFrame = requestAnimationFrame(step);
+        } else {
+            graphAnimating = false;
+            graphProgress = 1;
+            drawGraph();
+            checkGraphHit(expr);
+        }
+    }
+
+    graphAnimFrame = requestAnimationFrame(step);
+}
+
+function checkGraphHit(expr) {
+    const fb = document.getElementById("graph-feedback");
+    if (!graphPenguin || !graphPenguin.alive) return;
+
+    let hit = false;
+    for (const p of graphPoints) {
+        if (p.y === null) continue;
+        if (Math.abs(p.x - graphPenguin.x) <= 0.1 &&
+            Math.abs(p.y - graphPenguin.y) <= 0.4) {
+            hit = true;
+            break;
+        }
+    }
+
+    if (hit) {
+        graphUsedFormulas.push(expr);
+        graphPenguin.alive = false;
+        graphPenguin.alive = false;
+        drawGraph();
+        if (fb) {
+            fb.style.color = "var(--lime)";
+            fb.innerText = "Есс! Минус три! Юху!";
+        }
+        setTimeout(() => {
+            graphWave++;
+            if (graphWave >= GRAPH_WAVES.length) {
+                finishGraphTask();
+            } else {
+                startGraphWave();
+                if (fb) {
+                    fb.style.color = "var(--text-muted)";
+                    fb.innerText = "Следующая волна!";
+                }
+            }
+        }, 700);
+    } else {
+        let maxDefinedX = -Infinity;
+        for (const p of graphPoints) {
+            if (p.y !== null && p.x > maxDefinedX) maxDefinedX = p.x;
+        }
+        const blockedBefore = graphBlockedThisShot && maxDefinedX < graphPenguin.x - 0.1;
+        if (fb) {
+            fb.style.color = "#f87171";
+            fb.innerText = blockedBefore
+                ? "Стена помешала! График упирается в препятствие!"
+                : "Мимо! График не прошёл через цель.";
+        }
+    }
+}
+
+async function finishGraphTask() {
+    if (graphSubmitting || graphSolved) return;
+    graphSubmitting = true;
+    const fb = document.getElementById("graph-feedback");
+    if (fb) {
+        fb.style.color = "var(--lime)";
+        fb.innerText = "🎉 Все 3 волны пройдены! Забираем награду...";
+    }
+
+    try {
+        const {data, error} = await sb.rpc("submit_answer", {
+            p_token: currentUser.token,
+            p_day: activeTaskDay,
+            p_answer: GRAPH_ANSWER
+        });
+
+        if (error || !data) {
+            if (fb) {
+                fb.style.color = "#f87171";
+                fb.innerText = "Ошибка соединения с базой.";
+            }
+            graphSubmitting = false;
+            return;
+        }
+
+        if (data.status === "correct") {
+            graphSolved = true;
+            currentUser.balance = data.balance;
+            localStorage.setItem("lc_user", JSON.stringify(currentUser));
+            updateUserUI();
+            if (fb) {
+                fb.style.color = "var(--lime)";
+                fb.innerText = `🎉 Верно! Начислено +${data.reward} ❄️`;
+            }
+            const taskFb = document.getElementById("task-feedback");
+            if (taskFb) {
+                taskFb.style.color = "var(--lime)";
+                taskFb.innerText = "✅ Задание выполнено!";
+            }
+
+            if (hasUniqueGraphSolution()) {
+                const {data: bonusData} = await sb.rpc("claim_graph_bonus", {
+                    p_token: currentUser.token,
+                    p_day: activeTaskDay,
+                    p_bonus: 20
+                });
+                if (bonusData && bonusData.status === "ok") {
+                    currentUser.balance = bonusData.balance;
+                    localStorage.setItem("lc_user", JSON.stringify(currentUser));
+                    updateUserUI();
+                    if (fb) {
+                        fb.style.color = "var(--lime)";
+                        fb.innerText += `  Уникальное решение! Бонус +${bonusData.bonus} ❄️`;
+                    }
+                } else if (bonusData && bonusData.status === "already") {
+                    if (fb) fb.innerText += " (бонус уже был получен)";
+                }
+            }
+
+            await loadAdventData();
+        } else {
+            if (fb) {
+                fb.style.color = "#f87171";
+                fb.innerText = data.msg || "Не удалось засчитать задание.";
+            }
+            graphSubmitting = false;
+        }
+    } catch (e) {
+        if (fb) {
+            fb.style.color = "#f87171";
+            fb.innerText = "Ошибка отправки.";
+        }
+        graphSubmitting = false;
+    }
+}
+
+function stopGraphAnimation() {
+    graphAnimating = false;
+    if (graphAnimFrame) {
+        cancelAnimationFrame(graphAnimFrame);
+        graphAnimFrame = null;
+    }
+}
+
+/* ===== Парсер математических выражений ===== */
+function evaluateExpression(expr, x) {
+    let s = String(expr).trim().replace(/,/g, ".").replace(/\s+/g, "");
+    s = s.replace(/^y=/i, "");
+    if (!s) throw new Error("Пустая формула");
+
+    let pos = 0;
+
+    function skip() {
+        while (pos < s.length && s[pos] === " ") pos++;
+    }
+
+    function parseExpression() {
+        let left = parseTerm();
+        while (pos < s.length && (s[pos] === "+" || s[pos] === "-")) {
+            const op = s[pos++];
+            const right = parseTerm();
+            left = op === "+" ? left + right : left - right;
+        }
+        return left;
+    }
+
+    function parseTerm() {
+        let left = parseFactor();
+        while (pos < s.length && (s[pos] === "*" || s[pos] === "/")) {
+            const op = s[pos++];
+            const right = parseFactor();
+            if (op === "*") left *= right;
+            else left /= right;
+        }
+        return left;
+    }
+
+    function parseFactor() {
+        let left = parseUnary();
+        if (pos < s.length && s[pos] === "^") {
+            pos++;
+            const right = parseFactor();
+            left = Math.pow(left, right);
+        }
+        return left;
+    }
+
+    function parseUnary() {
+        if (pos < s.length && s[pos] === "-") {
+            pos++;
+            return -parseUnary();
+        }
+        if (pos < s.length && s[pos] === "+") {
+            pos++;
+            return parseUnary();
+        }
+        return parsePrimary();
+    }
+
+    function parsePrimary() {
+        if (pos >= s.length) throw new Error("Неожиданный конец");
+        if (s[pos] === "(") {
+            pos++;
+            const val = parseExpression();
+            if (s[pos] !== ")") throw new Error("Не хватает )");
+            pos++;
+            return val;
+        }
+        if (/[0-9.]/.test(s[pos])) {
+            let num = "";
+            while (pos < s.length && /[0-9.]/.test(s[pos])) num += s[pos++];
+            const v = parseFloat(num);
+            if (isNaN(v)) throw new Error("Плохое число");
+            return v;
+        }
+        if (/[a-zA-Z]/.test(s[pos])) {
+            let name = "";
+            while (pos < s.length && /[a-zA-Z]/.test(s[pos])) name += s[pos++];
+            name = name.toLowerCase();
+            if (name === "x") return x;
+            if (name === "pi") return Math.PI;
+            if (name === "e") return Math.E;
+            if (["sin", "cos", "tan", "sqrt", "abs", "log", "ln", "exp"].includes(name)) {
+                if (s[pos] !== "(") throw new Error("Ожидается ( после " + name);
+                pos++;
+                const arg = parseExpression();
+                if (s[pos] !== ")") throw new Error("Не хватает )");
+                pos++;
+                switch (name) {
+                    case "sin":
+                        return Math.sin(arg);
+                    case "cos":
+                        return Math.cos(arg);
+                    case "tan":
+                        return Math.tan(arg);
+                    case "sqrt":
+                        return Math.sqrt(arg);
+                    case "abs":
+                        return Math.abs(arg);
+                    case "log":
+                        return Math.log10(arg);
+                    case "ln":
+                        return Math.log(arg);
+                    case "exp":
+                        return Math.exp(arg);
+                }
+            }
+            throw new Error("Неизвестная функция: " + name);
+        }
+        throw new Error("Неожиданный символ: " + s[pos]);
+    }
+
+    const result = parseExpression();
+    if (pos < s.length) throw new Error("Лишние символы");
+    return result;
+}
+
+function hasUniqueGraphSolution() {
+    if (graphUsedFormulas.length < 3) return false;
+    const norm = graphUsedFormulas.map(f => f.replace(/\s+/g, "").toLowerCase());
+    return new Set(norm).size === 3;
 }

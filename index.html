@@ -6,7 +6,7 @@
     <title>ЛаймКрафт Hub</title>
     <link rel="icon" href="beb.png"/>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script>
-    <link rel="stylesheet" href="mog.css?v=22">
+    <link rel="stylesheet" href="mog.css?v=30">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
@@ -743,6 +743,42 @@
             </div>
         </div>
 
+
+                <div id="task-graph-wrap" style="display:none;">
+            <div class="graph-head">
+                <span>Волна: <strong id="graph-wave">1</strong> / 3</span>
+                <button type="button" class="btn btn-secondary graph-help-btn" onclick="toggleGraphHelp()">📘Справочник юного Панго📘</button>
+            </div>
+
+            <div class="graph-help" id="graph-help" style="display:none;">
+                <h4>Справочник юного панго</h4>
+                <ul>
+                    <li><b>Линейная:</b> <code>y = kx + b</code> </li>
+                    <li><b>Квадратичная:</b> <code>y = ax^2 + bx + c</code> </li>
+                    <li><b>Модуль:</b> <code>y = abs(x)</code></li>
+                    <li><b>Корень:</b> <code>y = sqrt(x)</code></li>
+                    <li><b>Гипербола:</b> <code>y = 1/x</code></li>
+                    <li><b>Показательная:</b> <code>y = 2^x</code></li>
+                    <li><b>Логарифм:</b> <code>y = ln(x)</code> или <code>y = log(x)</code></li>
+                    <li><b>Тригонометрия:</b> <code>y = sin(x)</code>, <code>y = cos(x)</code></li>
+                </ul>
+                <p>Можно использовать: <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>^</code>, скобки, <code>sin</code>, <code>cos</code>, <code>tan</code>, <code>sqrt</code>, <code>abs</code>, <code>log</code>, <code>ln</code>, <code>exp</code>, <code>pi</code>, <code>e</code>.</p>
+                <p>График должен пройти через точку, где летят сани в данный момент.</p>
+            </div>
+
+            <div class="graph-stage">
+                <canvas id="graph-canvas" width="360" height="360"></canvas>
+            </div>
+
+            <div class="graph-controls">
+                <input type="text" id="graph-input" placeholder="y = ..." />
+                <button class="btn" onclick="fireGraph()">Выстрелить</button>
+            </div>
+
+            <p id="graph-feedback" style="margin-top:10px; font-weight:600; font-size:14px;"></p>
+        </div>
+
+
         <div id="task-puzzle-wrap" style="display:none;">
             <div class="puzzle-head">
                 <span style="color:var(--text-muted); font-size:13px;">Собери картинку по порядку (1 → 15)</span>
@@ -882,6 +918,6 @@
 
 <canvas id="snow-canvas"></canvas>
 
-<script src="dapp.js?v=22"></script>
+<script src="dapp.js?v=30"></script>
 </body>
 </html>

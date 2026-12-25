@@ -2414,7 +2414,7 @@ async function finishGraphTask() {
                 const {data: bonusData} = await sb.rpc("claim_graph_bonus", {
                     p_token: currentUser.token,
                     p_day: activeTaskDay,
-                    p_bonus: 20
+                    p_formulas: graphUsedFormulas
                 });
                 if (bonusData && bonusData.status === "ok") {
                     currentUser.balance = bonusData.balance;
@@ -2422,10 +2422,12 @@ async function finishGraphTask() {
                     updateUserUI();
                     if (fb) {
                         fb.style.color = "var(--lime)";
-                        fb.innerText += `  Уникальное решение! Бонус +${bonusData.bonus} ❄️`;
+                        fb.innerText += ` Уникальное решение! Бонус +${bonusData.bonus} ❄️`;
                     }
                 } else if (bonusData && bonusData.status === "already") {
                     if (fb) fb.innerText += " (бонус уже был получен)";
+                } else if (bonusData && bonusData.msg) {
+                    if (fb) fb.innerText += ` (${bonusData.msg})`;
                 }
             }
 
@@ -2567,8 +2569,20 @@ function evaluateExpression(expr, x) {
     return result;
 }
 
+function classifyFormula(expr) {
+    const s = String(expr).toLowerCase();
+    if (/sin|cos|tan/.test(s)) return "trig";
+    if (/log|ln|exp/.test(s)) return "log";
+    if (/sqrt/.test(s)) return "sqrt";
+    if (/abs/.test(s)) return "abs";
+    if (/\^/.test(s)) return "power";
+    return "linear";
+}
+
 function hasUniqueGraphSolution() {
     if (graphUsedFormulas.length < 3) return false;
     const norm = graphUsedFormulas.map(f => f.replace(/\s+/g, "").toLowerCase());
-    return new Set(norm).size === 3;
+    if (new Set(norm).size < 3) return false;
+    const types = new Set(graphUsedFormulas.map(classifyFormula));
+    return types.size >= 2;
 }

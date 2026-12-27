@@ -2420,3 +2420,429 @@ body:has(#page-advent.active,#page-shop.active,#page-home.active) .advent-flakes
     flex: 1 1 180px;
     margin: 0
 }
+
+
+/* ===== Музыкальный диктант (27 дек) ===== */
+.music-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.music-attempts { color: var(--gold); }
+
+.music-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.music-controls .btn {
+    padding: 8px 13px;
+    font-size: 13px;
+}
+.music-controls .btn.active-playing {
+    background: var(--gold);
+    color: #0f1318;
+}
+.music-controls .btn:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+    cursor: not-allowed;
+}
+
+/* Лист со станом */
+.music-sheet {
+    display: flex;
+    align-items: stretch;
+    background: linear-gradient(180deg, #fffdf8 0%, #f4ecdc 100%);
+    border: 2px solid #cbb994;
+    border-radius: 14px;
+    padding: 12px 10px 12px 6px;
+    height: 235px;
+    user-select: none;
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.6), 0 8px 22px rgba(0,0,0,0.35);
+    position: relative;
+}
+
+.music-clef {
+    width: 62px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    padding-bottom: 6px;
+}
+.clef-img {
+    max-height: 170px;
+    max-width: 100%;
+    object-fit: contain;
+    display: block;
+    user-select: none;
+    pointer-events: none;
+}
+
+.music-staff-wrap {
+    position: relative;
+    flex: 1;
+    height: 100%;
+    display: flex;
+    align-items: stretch;
+}
+
+.music-staff {
+    position: relative;
+    flex: 1;
+    height: 100%;
+    cursor: crosshair;
+    margin-right: 34px;
+    border-radius: 6px;
+}
+.music-staff.locked {
+    pointer-events: none;
+    opacity: 0.85;
+}
+
+.staff-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: #334155;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.staff-hover-col {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: rgba(14, 165, 233, 0.09);
+    border-left: 1px dashed rgba(14, 165, 233, 0.35);
+    border-right: 1px dashed rgba(14, 165, 233, 0.35);
+    pointer-events: none;
+    z-index: 1;
+    display: none;
+}
+
+.staff-bars {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+}
+.staff-bar {
+    position: absolute;
+    top: 6%;
+    bottom: 6%;
+    width: 1.5px;
+    background: rgba(15, 23, 42, 0.45);
+}
+.staff-bar.measure {
+    width: 2.5px;
+    background: #0f172a;
+}
+
+.staff-notes {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+}
+
+/* Нота с овалом и штилем */
+.music-note-oval {
+    position: absolute;
+    width: 25px;
+    height: 17px;
+    border: 3px solid #0284c7;
+    background: rgba(56, 189, 248, 0.22);
+    border-radius: 50%;
+    transform: translate(-50%, -50%) rotate(-6deg);
+    box-shadow: 0 2px 5px rgba(0,0,0,0.18);
+    transition: transform 0.08s, box-shadow 0.08s, background 0.08s, border-color 0.08s;
+}
+.music-note-oval::after {
+    content: "";
+    position: absolute;
+    right: -2px;
+    bottom: 50%;
+    width: 2.5px;
+    height: 36px;
+    background: #0284c7;
+    border-radius: 2px;
+    transform: rotate(6deg);
+    transform-origin: bottom right;
+}
+.music-note-oval.hit {
+    background: rgba(132, 204, 22, 0.65);
+    border-color: #4d7c0f;
+    box-shadow: 0 0 14px rgba(132, 204, 22, 0.85);
+    transform: translate(-50%, -50%) rotate(-6deg) scale(1.25);
+}
+.music-note-oval.hit::after {
+    background: #4d7c0f;
+}
+
+/* Призрачная нота при наведении */
+.music-ghost-note {
+    position: absolute;
+    width: 23px;
+    height: 15px;
+    border: 2px dashed rgba(2, 132, 199, 0.75);
+    background: rgba(56, 189, 248, 0.12);
+    border-radius: 50%;
+    transform: translate(-50%, -50%) rotate(-6deg);
+    pointer-events: none;
+    z-index: 5;
+}
+
+/* Подписи нот справа */
+.staff-labels {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 30px;
+    pointer-events: none;
+}
+.staff-labels span {
+    position: absolute;
+    right: 2px;
+    transform: translateY(-50%);
+    font-size: 10px;
+    font-weight: 800;
+    color: rgba(15, 23, 42, 0.55);
+}
+
+/* Зелёная линия проигрывания */
+.music-playhead {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 3px;
+    background: #16a34a;
+    box-shadow: 0 0 8px #22c55e, 0 0 18px rgba(34, 197, 94, 0.8);
+    z-index: 10;
+    display: none;
+    pointer-events: none;
+    transform: translateX(-50%);
+}
+.music-playhead::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 8px solid #16a34a;
+}
+
+/* Скраббер */
+.music-scrubber-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+}
+.music-scrubber-time, .music-scrubber-col {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    min-width: 68px;
+    white-space: nowrap;
+}
+.music-scrubber-col { text-align: right; }
+
+.music-scrubber {
+    position: relative;
+    flex: 1;
+    height: 16px;
+    background: #1e293b;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    cursor: pointer;
+    touch-action: none;
+}
+.music-scrubber.locked {
+    opacity: 0.45;
+    pointer-events: none;
+    cursor: not-allowed;
+}
+.music-scrubber-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: linear-gradient(90deg, #4ade80, #22c55e);
+    border-radius: 999px;
+    pointer-events: none;
+}
+.music-scrubber-thumb {
+    position: absolute;
+    top: 50%;
+    left: 0%;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #84cc16;
+    border: 2px solid #0f1318;
+    box-shadow: 0 0 8px rgba(132, 204, 22, 0.7);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.music-feedback {
+    margin-top: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    min-height: 20px;
+}
+/* ===== Мобильная адаптация музыкального задания ===== */
+@media (max-width: 640px) {
+    .music-head {
+        font-size: 12px;
+        margin-bottom: 8px;
+    }
+
+    .music-controls {
+        gap: 6px;
+        margin-bottom: 10px;
+    }
+    .music-controls .btn {
+        padding: 7px 10px;
+        font-size: 12px;
+    }
+
+    .music-sheet {
+        height: 175px;
+        padding: 8px 6px 8px 2px;
+        border-radius: 10px;
+    }
+
+    .music-clef {
+        width: 38px;
+        padding-bottom: 4px;
+    }
+    .clef-img {
+        max-height: 120px;
+    }
+
+    .music-staff {
+        margin-right: 18px;
+    }
+
+    .staff-line {
+        height: 1.5px;
+    }
+    .staff-bar {
+        width: 1px;
+    }
+    .staff-bar.measure {
+        width: 2px;
+    }
+
+    /* Уменьшаем ноты и штили */
+    .music-note-oval {
+        width: 15px;
+        height: 10px;
+        border-width: 2px;
+        box-shadow: none;
+    }
+    .music-note-oval::after {
+        width: 1.5px;
+        height: 20px;
+        right: -1.5px;
+    }
+
+    .music-ghost-note {
+        width: 14px;
+        height: 9px;
+        border-width: 1.5px;
+    }
+
+    .staff-labels {
+        width: 16px;
+    }
+    .staff-labels span {
+        font-size: 7.5px;
+        right: 0;
+    }
+
+    .music-playhead {
+        width: 2px;
+    }
+    .music-playhead::before {
+        border-left-width: 4px;
+        border-right-width: 4px;
+        border-top-width: 6px;
+        top: -5px;
+    }
+
+    .music-scrubber-wrap {
+        gap: 6px;
+        margin-top: 8px;
+    }
+    .music-scrubber-time {
+        font-size: 10px;
+        min-width: 54px;
+    }
+    .music-scrubber-col {
+        font-size: 10px;
+        min-width: 0;
+        flex-shrink: 0;
+    }
+    .music-scrubber {
+        height: 14px;
+    }
+    .music-scrubber-thumb {
+        width: 15px;
+        height: 15px;
+    }
+
+    .music-feedback {
+        font-size: 12px;
+        margin-top: 6px;
+    }
+}
+
+/* Очень узкие телефоны (≤ 380px) */
+@media (max-width: 380px) {
+    .music-sheet {
+        height: 150px;
+    }
+    .music-clef {
+        width: 32px;
+    }
+    .clef-img {
+        max-height: 100px;
+    }
+    .music-note-oval {
+        width: 13px;
+        height: 9px;
+    }
+    .music-note-oval::after {
+        height: 17px;
+    }
+    .music-staff {
+        margin-right: 14px;
+    }
+    .staff-labels {
+        width: 13px;
+    }
+    .staff-labels span {
+        font-size: 7px;
+    }
+    .music-controls .btn {
+        padding: 6px 8px;
+        font-size: 11px;
+    }
+}

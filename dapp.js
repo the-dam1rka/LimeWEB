@@ -291,7 +291,8 @@ const PUZZLE_SIZE = 4;
 const PUZZLE_EMPTY = 15;
 const PUZZLE_DEFAULT_IMG = "canes.png";
 const PUZZLE_ANSWER = "собрано";
-const PUZZLE_DAY = 30;
+const PUZZLE_DAY = 28;
+
 
 let currentUser = JSON.parse(localStorage.getItem("lc_user") || "null");
 if (currentUser && !currentUser.token) {
@@ -305,7 +306,9 @@ let activeTaskDay = null;
 let activeShopItem = null;
 let ownedWreath = localStorage.getItem("lime_wreath_owned") === "1";
 let ownedCosmetics = new Set(JSON.parse(localStorage.getItem("lime_cosmetics") || "[]"));
-let currentGradient = localStorage.getItem("lime_gradient") || "";
+let currentGradient = (currentUser && currentUser.active_gradient)
+    || localStorage.getItem("lime_gradient")
+    || "";
 let starBadgeEnabled = localStorage.getItem("lime_star") === "1";
 let previewTimer = null;
 
@@ -469,6 +472,7 @@ function closeModal(id) {
     if (id === "task-modal") {
         if (typeof stopPuzzleTimer === "function") stopPuzzleTimer();
         if (typeof stopGraphAnimation === "function") stopGraphAnimation();
+        if (typeof stopMusicAll === "function") stopMusicAll(); // <-- ДОБАВИТЬ
     }
 }
 
@@ -610,6 +614,10 @@ async function loginUser() {
     } else {
         currentUser = {...data.user, token: data.token};
         localStorage.setItem("lc_user", JSON.stringify(currentUser));
+
+        currentGradient = data.user.active_gradient || "";
+        localStorage.setItem("lime_gradient", currentGradient);
+
         await loadWreathOwnership();
         updateUserUI();
         updateEmailHint();
@@ -802,13 +810,20 @@ function openTaskModal(task, isDone) {
     const attemptsLeft = Math.max(0, maxAttempts - attemptsUsed);
     const isExpired = !isDone && !!task.expired;
     const noAttempts = !isDone && !isExpired && attemptsLeft <= 0;
+
     const puzzleTask = isPuzzleTask(task);
     const findTask = isFindTask(task);
     const tableTask = isTableTask(task);
     const graphTask = isGraphTask(task);
+    const musicTask = isMusicTask(task);
 
-    document.querySelector("#task-modal .modal").classList.toggle("modal-wide", findTask || tableTask || graphTask);
+    // Окно шире для интерактивных/табличных заданий
+    document.querySelector("#task-modal .modal").classList.toggle(
+        "modal-wide",
+        findTask || tableTask || graphTask || musicTask
+    );
 
+    // Шапка модалки
     const labelEl = document.getElementById("task-day-label");
     if (isDone) {
         labelEl.innerText = `${task.day} декабря • Выполнено`;
@@ -826,16 +841,29 @@ function openTaskModal(task, isDone) {
     document.getElementById("task-feedback").innerText = "";
     document.getElementById("task-answer-input").value = "";
 
+    // Все ключевые элементы
     const imgEl = document.getElementById("task-image");
     const puzzleWrap = document.getElementById("task-puzzle-wrap");
     const findWrap = document.getElementById("task-find-wrap");
     const tableWrap = document.getElementById("task-table-wrap");
     const graphWrap = document.getElementById("task-graph-wrap");
+    const musicWrap = document.getElementById("task-music-wrap");
     const answerBlock = document.getElementById("task-answer-block");
     const fileEl = document.getElementById("task-file");
     const feedback = document.getElementById("task-feedback");
 
-    if (puzzleTask || findTask || tableTask || graphTask) {
+    // 1. Сначала прячем ВСЕ спец-режимы, чтобы ничего не висело с прошлого задания
+    [puzzleWrap, findWrap, tableWrap, graphWrap, musicWrap].forEach(el => {
+        if (el) el.style.display = "none";
+    });
+
+    // 2. Останавливаем таймеры/анимации/звук от предыдущего задания
+    if (typeof stopPuzzleTimer === "function") stopPuzzleTimer();
+    if (typeof stopGraphAnimation === "function") stopGraphAnimation();
+    if (typeof stopMusicAll === "function") stopMusicAll();
+
+    // 3. Картинка задания (обычные текстовые задания)
+    if (puzzleTask || findTask || tableTask || graphTask || musicTask) {
         imgEl.style.display = "none";
     } else if (task.image_url) {
         imgEl.src = task.image_url;
@@ -844,76 +872,53 @@ function openTaskModal(task, isDone) {
         imgEl.style.display = "none";
     }
 
-    if (task.file_url) {
+    // 4. Файл задания
+        if (task.file_url) {
         fileEl.href = task.file_url;
         fileEl.innerText = "📎 " + (task.file_name || "Скачать файл задания");
         fileEl.style.display = "inline-flex";
+        fileEl.target = "_blank";
+        fileEl.rel = "noopener";
     } else {
         fileEl.style.display = "none";
     }
 
+    // 5. Выбор режима
     if (isDone) {
         answerBlock.style.display = "none";
-        if (puzzleWrap) puzzleWrap.style.display = "none";
-        if (findWrap) findWrap.style.display = "none";
-        if (tableWrap) tableWrap.style.display = "none";
-        if (graphWrap) graphWrap.style.display = "none";
         feedback.style.color = "var(--lime)";
         feedback.innerText = "✅ Ты уже решил это задание и получил снежкоины!";
     } else if (isExpired) {
         answerBlock.style.display = "none";
-        if (puzzleWrap) puzzleWrap.style.display = "none";
-        if (findWrap) findWrap.style.display = "none";
-        if (tableWrap) tableWrap.style.display = "none";
-        if (graphWrap) graphWrap.style.display = "none";
         feedback.style.color = "#f87171";
         feedback.innerText = "⏳ Время на выполнение этого задания истекло!";
     } else if (noAttempts) {
         answerBlock.style.display = "none";
-        if (puzzleWrap) puzzleWrap.style.display = "none";
-        if (findWrap) findWrap.style.display = "none";
-        if (tableWrap) tableWrap.style.display = "none";
-        if (graphWrap) graphWrap.style.display = "none";
         feedback.style.color = "#f87171";
         feedback.innerText = "❌ Попытки закончились! Этот день больше недоступен.";
+    } else if (musicTask) {
+        answerBlock.style.display = "none";
+        if (musicWrap) musicWrap.style.display = "block";
+        initMusicForTask(task);
+    } else if (graphTask) {
+        answerBlock.style.display = "none";
+        if (graphWrap) graphWrap.style.display = "block";
+        initGraphForTask(task);
     } else if (puzzleTask) {
         answerBlock.style.display = "none";
-        if (findWrap) findWrap.style.display = "none";
-        if (tableWrap) tableWrap.style.display = "none";
-        if (graphWrap) graphWrap.style.display = "none";
         if (puzzleWrap) puzzleWrap.style.display = "block";
         initPuzzleForTask(task);
     } else if (findTask) {
         answerBlock.style.display = "none";
-        if (puzzleWrap) puzzleWrap.style.display = "none";
-        if (tableWrap) tableWrap.style.display = "none";
-        if (graphWrap) graphWrap.style.display = "none";
         if (findWrap) findWrap.style.display = "block";
-        stopPuzzleTimer();
         initFindForTask(task);
     } else if (tableTask) {
-        if (puzzleWrap) puzzleWrap.style.display = "none";
-        if (findWrap) findWrap.style.display = "none";
+        // Для таблицы поле ответа (имя) остаётся видимым
+        answerBlock.style.display = "block";
         if (tableWrap) tableWrap.style.display = "block";
-        if (graphWrap) graphWrap.style.display = "none";
-        answerBlock.style.display = "block";
-        stopPuzzleTimer();
         initTableForTask(task);
-    } else if (graphTask) {
-        if (puzzleWrap) puzzleWrap.style.display = "none";
-        if (findWrap) findWrap.style.display = "none";
-        if (tableWrap) tableWrap.style.display = "none";
-        if (graphWrap) graphWrap.style.display = "block";
-        answerBlock.style.display = "none";
-        stopPuzzleTimer();
-        initGraphForTask(task);
     } else {
-        if (puzzleWrap) puzzleWrap.style.display = "none";
-        if (findWrap) findWrap.style.display = "none";
-        if (tableWrap) tableWrap.style.display = "none";
-        if (graphWrap) graphWrap.style.display = "none";
         answerBlock.style.display = "block";
-        stopPuzzleTimer();
     }
 
     openModal("task-modal");
@@ -1160,6 +1165,18 @@ function setNickGradient(gradId) {
     if (gradId && !ownedCosmetics.has(gradId)) return;
     currentGradient = (currentGradient === gradId && gradId !== "") ? "" : gradId;
     localStorage.setItem("lime_gradient", currentGradient);
+
+    if (currentUser && currentUser.token) {
+        currentUser.active_gradient = currentGradient || null;
+        localStorage.setItem("lc_user", JSON.stringify(currentUser));
+        sb.rpc("set_user_gradient", {
+            p_token: currentUser.token,
+            p_gradient: currentGradient || null
+        }).then(() => {
+        }, () => {
+        });
+    }
+
     renderGradList();
     applyNickGradient();
 }
@@ -1232,9 +1249,24 @@ async function loadCosmeticsOwnership() {
     ownedWreath = ownedCosmetics.has("wreath");
     localStorage.setItem("lime_wreath_owned", ownedWreath ? "1" : "0");
 
+    if (currentUser && currentUser.active_gradient !== undefined) {
+        currentGradient = currentUser.active_gradient || "";
+        localStorage.setItem("lime_gradient", currentGradient);
+    }
+
     if (currentGradient && !ownedCosmetics.has(currentGradient)) {
         currentGradient = "";
         localStorage.setItem("lime_gradient", "");
+        if (currentUser) {
+            currentUser.active_gradient = null;
+            localStorage.setItem("lc_user", JSON.stringify(currentUser));
+            sb.rpc("set_user_gradient", {
+                p_token: currentUser.token,
+                p_gradient: null
+            }).then(() => {
+            }, () => {
+            });
+        }
     }
     if (starBadgeEnabled && !ownedCosmetics.has("star")) {
         starBadgeEnabled = false;
@@ -2512,7 +2544,7 @@ function evaluateExpression(expr, x) {
     }
 
     function parsePrimary() {
-        if (pos >= s.length) throw new Error("Неожиданный конец");
+        if (pos >= s.length) throw new Error("Неожиданный конец ");
         if (s[pos] === "(") {
             pos++;
             const val = parseExpression();
@@ -2585,4 +2617,693 @@ function hasUniqueGraphSolution() {
     if (new Set(norm).size < 3) return false;
     const types = new Set(graphUsedFormulas.map(classifyFormula));
     return types.size >= 2;
+}
+
+/* ================= МУЗЫКАЛЬНЫЙ ДИКТАНТ (27 ДЕКАБРЯ) ================= */
+const MUSIC_DAY = 27;
+const MUSIC_ANSWER = "melody-win";
+const MUSIC_MAX_ATTEMPTS = 9;
+const MUSIC_STEP_MS = 480;   // длительность шага колонки (мс)
+const MUSIC_GATE_MS = 160;   // сколько реально звучит нота (остальное — тишина/пауза)
+
+// 5 линий стана: 16%, 32%, 48%, 64%, 80%
+const MUSIC_NOTES = [
+    { name: "Ми",   freq: 329.63, y: 80.0 }, // 0: E4 (нижняя линия)
+    { name: "Фа",   freq: 349.23, y: 72.0 }, // 1: F4 (промежуток)
+    { name: "Соль", freq: 392.00, y: 64.0 }, // 2: G4 (2-я линия)
+    { name: "Ля",   freq: 440.00, y: 56.0 }, // 3: A4 (промежуток)
+    { name: "Си",   freq: 493.88, y: 48.0 }, // 4: B4 (средняя линия)
+    { name: "До",   freq: 523.25, y: 40.0 }, // 5: C5 (промежуток)
+    { name: "Ре",   freq: 587.33, y: 32.0 }  // 6: D5 (4-я линия)
+];
+
+// null = пауза (пустая колонка)
+const MUSIC_WAVES = [
+    {
+        title: "Волна 1 • Jingle Bells",
+        notes: [0, 0, 0, null, 0, 0, 0, null, 0, 2, 5, 6, 0, null]
+    },
+    {
+        title: "Волна 2 • В лесу родилась ёлочка",
+        notes: [3, 3, 3, null, 3, 2, 3, 4, 3, null]
+    },
+    {
+        title: "Волна 3 • Last Christmas",
+        notes: [5, 5, 6, 5, null, 5, 5, 6, 5, null]
+    }
+];
+
+let musicState = null;
+let musicAudioCtx = null;
+let activeOscs = [];
+
+let musicPlayback = {
+    mode: null,        // 'target' | 'user'
+    isPlaying: false,
+    isPaused: false,
+    currentMs: 0,
+    totalMs: 0,
+    startPerf: 0,
+    baseMs: 0,
+    lastElapsed: 0,
+    raf: null,
+    finishOnEnd: false
+};
+
+let scrubbingMusic = false;
+
+/* ================= ФУНКЦИИ МУЗЫКАЛЬНОГО ДИКТАНТА ================= */
+
+function isMusicTask(task) {
+    if (!task) return false;
+    return task.day === MUSIC_DAY
+        || task.file_name === "music"
+        || (task.title || "").toLowerCase().includes("мелоди");
+}
+
+function getMusicCtx() {
+    if (!musicAudioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        musicAudioCtx = new Ctx();
+    }
+    return musicAudioCtx;
+}
+
+async function ensureMusicCtx() {
+    const ctx = getMusicCtx();
+    if (ctx.state === "suspended") {
+        try { await ctx.resume(); } catch (e) {}
+    }
+    return ctx;
+}
+
+function stopActiveOscs() {
+    activeOscs.forEach(o => {
+        try { o.stop(); } catch (e) {}
+        try { o.disconnect(); } catch (e) {}
+    });
+    activeOscs = [];
+}
+
+// Короткий чёткий звук: 160 мс звука -> 320 мс паузы до следующей колонки
+function playPluckNote(freq, durationMs = MUSIC_GATE_MS, volume = 0.26) {
+    const ctx = getMusicCtx();
+    if (ctx.state === "suspended") ctx.resume();
+
+    const now = ctx.currentTime;
+    const dur = durationMs / 1000;
+
+    const osc = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const gain2 = ctx.createGain();
+
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(freq, now);
+
+    osc2.type = "sine";
+    osc2.frequency.setValueAtTime(freq * 2, now);
+    gain2.gain.setValueAtTime(0.16, now);
+    osc2.connect(gain2);
+    gain2.connect(gain);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(volume, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc2.start(now);
+    osc.stop(now + dur + 0.02);
+    osc2.stop(now + dur + 0.02);
+
+    activeOscs.push(osc, osc2);
+    osc.onended = () => {
+        activeOscs = activeOscs.filter(o => o !== osc && o !== osc2);
+    };
+}
+
+function playVictorySound() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        setTimeout(() => playPluckNote(f, 140, 0.20), i * 95);
+    });
+}
+
+function playErrorSound() {
+    playPluckNote(196, 150, 0.22);
+    setTimeout(() => playPluckNote(155, 180, 0.22), 140);
+}
+
+function musicStorageKey(day) {
+    return `music_${currentUser ? currentUser.nickname : 'guest'}_${day}`;
+}
+
+function loadMusicProgress(day) {
+    try {
+        const raw = localStorage.getItem(musicStorageKey(day));
+        if (raw) {
+            const p = JSON.parse(raw);
+            if (p && typeof p.wave === "number" && typeof p.attemptsLeft === "number") return p;
+        }
+    } catch (e) {}
+    return { wave: 0, attemptsLeft: MUSIC_MAX_ATTEMPTS };
+}
+
+function saveMusicProgress() {
+    if (!musicState) return;
+    try {
+        localStorage.setItem(musicStorageKey(musicState.day), JSON.stringify({
+            wave: musicState.wave,
+            attemptsLeft: musicState.attemptsLeft
+        }));
+    } catch (e) {}
+}
+
+function hideMusicPlayhead() {
+    const ph = document.getElementById("music-playhead");
+    if (ph) ph.style.display = "none";
+}
+
+function stopMusicAll() {
+    if (musicPlayback.raf) {
+        cancelAnimationFrame(musicPlayback.raf);
+        musicPlayback.raf = null;
+    }
+    stopActiveOscs();
+    musicPlayback.isPlaying = false;
+    musicPlayback.isPaused = false;
+    musicPlayback.mode = null;
+    musicPlayback.currentMs = 0;
+    musicPlayback.baseMs = 0;
+    musicPlayback.lastElapsed = 0;
+    musicPlayback.finishOnEnd = false;
+    scrubbingMusic = false;
+    hideMusicPlayhead();
+    updateMusicTransportUI();
+}
+
+function setMusicFeedback(text, color) {
+    const el = document.getElementById("music-feedback");
+    if (!el) return;
+    el.style.color = color || "var(--text-muted)";
+    el.innerText = text || "";
+}
+
+function isUserCheckPlaying() {
+    return musicPlayback.mode === "user" && musicPlayback.isPlaying;
+}
+
+function initMusicForTask(task) {
+    stopMusicAll();
+    const progress = loadMusicProgress(task.day);
+    const wave = MUSIC_WAVES[progress.wave];
+    const slots = wave ? wave.notes.length : 14;
+
+    musicState = {
+        day: task.day,
+        wave: progress.wave,
+        attemptsLeft: progress.attemptsLeft,
+        slots: slots,
+        userNotes: new Array(slots).fill(null)
+    };
+
+    if (musicState.attemptsLeft <= 0) {
+        setMusicFeedback("❌ Попытки закончились!", "#f87171");
+    } else if (musicState.wave >= MUSIC_WAVES.length) {
+        setMusicFeedback("🏆 Все волны пройдены!", "var(--lime)");
+    } else {
+        setMusicFeedback("Нажимай на стан, чтобы ставить ноты!", "var(--text-muted)");
+    }
+
+    renderMusicBoard();
+    updateMusicTransportUI();
+}
+
+function renderMusicBoard() {
+    if (!musicState) return;
+    const wave = MUSIC_WAVES[musicState.wave];
+    const waveLabel = document.getElementById("music-wave-label");
+    const attEl = document.getElementById("music-attempts");
+    const barsEl = document.getElementById("staff-bars");
+    const notesEl = document.getElementById("staff-notes");
+
+    if (waveLabel) waveLabel.innerText = wave ? wave.title : "Все волны пройдены";
+    if (attEl) attEl.innerText = musicState.attemptsLeft;
+
+    const slots = musicState.slots || 1;
+
+    if (barsEl) {
+        barsEl.innerHTML = "";
+        for (let i = 0; i <= slots; i++) {
+            const bar = document.createElement("div");
+            bar.className = "staff-bar" + (i % 4 === 0 ? " measure" : "");
+            bar.style.left = (i / slots * 100) + "%";
+            barsEl.appendChild(bar);
+        }
+    }
+
+    if (notesEl) {
+        notesEl.innerHTML = "";
+        if (!wave) return;
+        for (let col = 0; col < slots; col++) {
+            const noteIdx = musicState.userNotes[col];
+            if (noteIdx === null || noteIdx === undefined) continue;
+
+            const note = MUSIC_NOTES[noteIdx];
+            const oval = document.createElement("div");
+            oval.className = "music-note-oval";
+            oval.dataset.col = col;
+            const xPercent = ((col + 0.5) / slots) * 100;
+            oval.style.left = xPercent + "%";
+            oval.style.top = note.y + "%";
+            oval.title = note.name;
+            notesEl.appendChild(oval);
+        }
+    }
+    updateMusicScrubberUI();
+}
+
+function updateMusicScrubberUI() {
+    if (!musicState) return;
+    const slots = musicState.slots || 1;
+    const totalMs = slots * MUSIC_STEP_MS;
+
+    const cur = Math.min(totalMs, Math.max(0, musicPlayback.currentMs || 0));
+    const pct = totalMs > 0 ? (cur / totalMs) * 100 : 0;
+
+    const fill = document.getElementById("music-scrubber-fill");
+    const thumb = document.getElementById("music-scrubber-thumb");
+    const timeLabel = document.getElementById("music-time-label");
+    const colLabel = document.getElementById("music-col-label");
+    const ph = document.getElementById("music-playhead");
+
+    if (fill) fill.style.width = pct + "%";
+    if (thumb) thumb.style.left = pct + "%";
+    if (timeLabel) timeLabel.innerText = `${(cur / 1000).toFixed(1)} / ${(totalMs / 1000).toFixed(1)} с`;
+    if (colLabel) {
+        const colIdx = Math.min(slots, Math.floor(cur / MUSIC_STEP_MS) + 1);
+        colLabel.innerText = `Колонка ${colIdx}/${slots}`;
+    }
+    if (ph && (musicPlayback.isPlaying || musicPlayback.isPaused || cur > 0)) {
+        ph.style.display = "block";
+        ph.style.left = pct + "%";
+    } else if (ph) {
+        ph.style.display = "none";
+    }
+}
+
+function updateMusicTransportUI() {
+    const btnTarget = document.getElementById("btn-music-target");
+    const btnUser = document.getElementById("btn-music-user");
+    const btnRewind = document.getElementById("btn-music-rewind");
+    const btnClear = document.getElementById("btn-music-clear");
+    const scrubber = document.getElementById("music-scrubber");
+    const staff = document.getElementById("music-staff");
+    const userPlaying = isUserCheckPlaying();
+
+    if (btnTarget) {
+        const active = musicPlayback.mode === "target" && musicPlayback.isPlaying;
+        btnTarget.innerText = active
+            ? "⏸ Пауза (мелодия)"
+            : (musicPlayback.mode === "target" && musicPlayback.isPaused ? "▶ Продолжить" : "▶ Послушать мелодию");
+        btnTarget.classList.toggle("active-playing", active);
+        btnTarget.disabled = userPlaying;
+    }
+
+    if (btnUser) {
+        const active = musicPlayback.mode === "user" && musicPlayback.isPlaying;
+        btnUser.innerText = active ? "⏳ Проверяем..." : "▶ Проиграть мою";
+        btnUser.classList.toggle("active-playing", active);
+        btnUser.disabled = active;
+    }
+
+    if (btnRewind) btnRewind.disabled = userPlaying;
+    if (btnClear) btnClear.disabled = userPlaying;
+    if (scrubber) scrubber.classList.toggle("locked", userPlaying);
+    if (staff) staff.classList.toggle("locked", userPlaying);
+}
+
+function getNoteCenterMs(col) {
+    return col * MUSIC_STEP_MS + MUSIC_STEP_MS / 2;
+}
+
+function onMusicStaffMove(event) {
+    if (!musicState || isUserCheckPlaying()) return;
+    const slots = musicState.slots || 1;
+    const staffEl = document.getElementById("music-staff");
+    if (!staffEl) return;
+
+    const rect = staffEl.getBoundingClientRect();
+    const relX = Math.min(0.999, Math.max(0, (event.clientX - rect.left) / rect.width));
+    const relY = ((event.clientY - rect.top) / rect.height) * 100;
+
+    const col = Math.floor(relX * slots);
+    let nearestIdx = 0, minDist = Infinity;
+    MUSIC_NOTES.forEach((n, idx) => {
+        const d = Math.abs(n.y - relY);
+        if (d < minDist) { minDist = d; nearestIdx = idx; }
+    });
+    const note = MUSIC_NOTES[nearestIdx];
+
+    const ghost = document.getElementById("music-ghost-note");
+    const hoverCol = document.getElementById("staff-hover-col");
+    if (ghost) {
+        ghost.style.display = "block";
+        ghost.style.left = ((col + 0.5) / slots * 100) + "%";
+        ghost.style.top = note.y + "%";
+        ghost.title = note.name;
+    }
+    if (hoverCol) {
+        hoverCol.style.display = "block";
+        hoverCol.style.left = (col / slots * 100) + "%";
+        hoverCol.style.width = (100 / slots) + "%";
+    }
+}
+
+function onMusicStaffLeave() {
+    const ghost = document.getElementById("music-ghost-note");
+    const hoverCol = document.getElementById("staff-hover-col");
+    if (ghost) ghost.style.display = "none";
+    if (hoverCol) hoverCol.style.display = "none";
+}
+
+function onMusicStaffClick(event) {
+    if (!musicState || isUserCheckPlaying()) return;
+    if (musicState.attemptsLeft <= 0) {
+        setMusicFeedback("❌ Попытки закончились!", "#f87171");
+        return;
+    }
+    const wave = MUSIC_WAVES[musicState.wave];
+    if (!wave) return;
+
+    if (musicPlayback.isPlaying && musicPlayback.mode === "target") {
+        pauseMusicPlayback();
+    }
+
+    const slots = musicState.slots || 1;
+    const staffEl = document.getElementById("music-staff");
+    if (!staffEl) return;
+
+    const rect = staffEl.getBoundingClientRect();
+    const relX = Math.min(0.999, Math.max(0, (event.clientX - rect.left) / rect.width));
+    const relY = ((event.clientY - rect.top) / rect.height) * 100;
+
+    const col = Math.floor(relX * slots);
+
+    let nearestIdx = 0, minDist = Infinity;
+    MUSIC_NOTES.forEach((n, idx) => {
+        const d = Math.abs(n.y - relY);
+        if (d < minDist) { minDist = d; nearestIdx = idx; }
+    });
+
+    if (musicState.userNotes[col] === nearestIdx) {
+        musicState.userNotes[col] = null;
+        setMusicFeedback(`Колонка ${col + 1}: пауза`, "var(--text-muted)");
+    } else {
+        musicState.userNotes[col] = nearestIdx;
+        ensureMusicCtx().then(() => playPluckNote(MUSIC_NOTES[nearestIdx].freq, MUSIC_GATE_MS, 0.24));
+        setMusicFeedback(`Колонка ${col + 1}: ${MUSIC_NOTES[nearestIdx].name}`, "var(--text-muted)");
+    }
+
+    renderMusicBoard();
+}
+
+function clearUserMelody() {
+    if (!musicState || isUserCheckPlaying()) return;
+    if (musicPlayback.isPlaying) pauseMusicPlayback();
+    musicState.userNotes = new Array(musicState.slots).fill(null);
+    musicPlayback.currentMs = 0;
+    musicPlayback.baseMs = 0;
+    renderMusicBoard();
+    setMusicFeedback("Очищено", "var(--text-muted)");
+}
+
+async function toggleMusicPlayback(mode) {
+    if (!musicState) return;
+    const wave = MUSIC_WAVES[musicState.wave];
+    if (!wave) return;
+
+    if (musicState.attemptsLeft <= 0) {
+        setMusicFeedback("❌ Попытки закончились!", "#f87171");
+        return;
+    }
+
+    if (isUserCheckPlaying()) return;
+
+    if (mode === "target") {
+        if (musicPlayback.mode === "target" && musicPlayback.isPlaying) {
+            pauseMusicPlayback();
+            return;
+        }
+        if (musicPlayback.mode === "target" && musicPlayback.isPaused) {
+            await startMusicPlayback("target", musicPlayback.currentMs);
+            return;
+        }
+        await startMusicPlayback("target", 0);
+        return;
+    }
+
+    if (mode === "user") {
+        if (musicState.userNotes.every(n => n === null || n === undefined)) {
+            setMusicFeedback("Сначала расставь хотя бы одну ноту!", "var(--gold)");
+            return;
+        }
+        await startMusicPlayback("user", 0);
+    }
+}
+
+async function startMusicPlayback(mode, fromMs = 0) {
+    if (!musicState) return;
+    await ensureMusicCtx();
+
+    if (musicPlayback.raf) {
+        cancelAnimationFrame(musicPlayback.raf);
+        musicPlayback.raf = null;
+    }
+    stopActiveOscs();
+
+    const seq = mode === "target" ? MUSIC_WAVES[musicState.wave].notes : musicState.userNotes;
+    const slots = seq.length;
+    const totalMs = slots * MUSIC_STEP_MS;
+
+    musicPlayback.mode = mode;
+    musicPlayback.isPlaying = true;
+    musicPlayback.isPaused = false;
+    musicPlayback.totalMs = totalMs;
+    musicPlayback.currentMs = Math.min(totalMs, Math.max(0, fromMs));
+    musicPlayback.baseMs = musicPlayback.currentMs;
+    musicPlayback.startPerf = performance.now();
+    musicPlayback.lastElapsed = musicPlayback.currentMs;
+    musicPlayback.finishOnEnd = (mode === "user");
+
+    updateMusicTransportUI();
+
+    if (mode === "target") {
+        setMusicFeedback("Слушай загаданную мелодию...", "var(--blue)");
+    } else {
+        setMusicFeedback("Проигрываем твою мелодию...", "var(--blue)");
+    }
+
+    const ph = document.getElementById("music-playhead");
+    if (ph) ph.style.display = "block";
+
+    function frame(now) {
+        if (!musicPlayback.isPlaying) return;
+
+        const elapsed = musicPlayback.baseMs + (now - musicPlayback.startPerf);
+        const prev = musicPlayback.lastElapsed;
+        musicPlayback.currentMs = Math.min(totalMs, elapsed);
+
+        for (let col = 0; col < slots; col++) {
+            const noteIdx = seq[col];
+            if (noteIdx === null || noteIdx === undefined) continue;
+
+            const center = getNoteCenterMs(col);
+            if (center > prev && center <= elapsed) {
+                playPluckNote(MUSIC_NOTES[noteIdx].freq, MUSIC_GATE_MS, 0.25);
+
+                // Подпрыгивают ноты ТОЛЬКО при проигрывании своей мелодии
+                if (mode === "user") {
+                    const oval = document.querySelector(`.music-note-oval[data-col="${col}"]`);
+                    if (oval) {
+                        oval.classList.add("hit");
+                        setTimeout(() => oval.classList.remove("hit"), 180);
+                    }
+                }
+            }
+        }
+
+        musicPlayback.lastElapsed = elapsed;
+        updateMusicScrubberUI();
+
+        if (elapsed >= totalMs) {
+            musicPlayback.isPlaying = false;
+            musicPlayback.isPaused = false;
+            musicPlayback.currentMs = totalMs;
+            musicPlayback.raf = null;
+            hideMusicPlayhead();
+            updateMusicTransportUI();
+            updateMusicScrubberUI();
+
+            if (mode === "user") {
+                checkMusicResult();
+            } else {
+                setMusicFeedback("Прослушивание завершено", "var(--text-muted)");
+            }
+            return;
+        }
+
+        musicPlayback.raf = requestAnimationFrame(frame);
+    }
+
+    musicPlayback.raf = requestAnimationFrame(frame);
+}
+
+function pauseMusicPlayback() {
+    if (musicPlayback.mode === "user") return;
+    if (!musicPlayback.isPlaying) return;
+
+    const now = performance.now();
+    musicPlayback.baseMs = Math.min(musicPlayback.totalMs, musicPlayback.baseMs + (now - musicPlayback.startPerf));
+    musicPlayback.currentMs = musicPlayback.baseMs;
+    musicPlayback.isPlaying = false;
+    musicPlayback.isPaused = true;
+    if (musicPlayback.raf) {
+        cancelAnimationFrame(musicPlayback.raf);
+        musicPlayback.raf = null;
+    }
+    stopActiveOscs();
+    updateMusicTransportUI();
+    updateMusicScrubberUI();
+    setMusicFeedback("⏸ Пауза", "var(--gold)");
+}
+
+function seekMusic(ms, keepPlaying = true) {
+    if (!musicState || isUserCheckPlaying()) return;
+    const slots = musicState.slots || 1;
+    const totalMs = slots * MUSIC_STEP_MS;
+    const clamped = Math.min(totalMs, Math.max(0, ms));
+
+    stopActiveOscs();
+    if (musicPlayback.raf) {
+        cancelAnimationFrame(musicPlayback.raf);
+        musicPlayback.raf = null;
+    }
+
+    musicPlayback.currentMs = clamped;
+    musicPlayback.baseMs = clamped;
+    musicPlayback.lastElapsed = clamped;
+    musicPlayback.totalMs = totalMs;
+
+    const mode = musicPlayback.mode || "target";
+    if (keepPlaying && musicPlayback.isPlaying) {
+        startMusicPlayback(mode, clamped);
+    } else {
+        musicPlayback.isPlaying = false;
+        musicPlayback.isPaused = clamped > 0 && clamped < totalMs;
+        updateMusicTransportUI();
+        updateMusicScrubberUI();
+    }
+}
+
+function musicRewind() {
+    if (!musicState || isUserCheckPlaying()) return;
+    const mode = musicPlayback.mode || "target";
+    seekMusic(0, false);
+    musicPlayback.mode = mode;
+    setMusicFeedback("⏮ В начало", "var(--text-muted)");
+}
+
+function startMusicScrub(e) {
+    if (!musicState || isUserCheckPlaying()) return;
+    if (e && e.preventDefault) e.preventDefault();
+    scrubbingMusic = true;
+
+    const bar = document.getElementById("music-scrubber");
+    if (!bar) return;
+
+    function updateFromEvent(ev) {
+        const rect = bar.getBoundingClientRect();
+        const pct = Math.min(1, Math.max(0, (ev.clientX - rect.left) / rect.width));
+        const slots = musicState.slots || 1;
+        const totalMs = slots * MUSIC_STEP_MS;
+        const newMs = pct * totalMs;
+        seekMusic(newMs, false);
+    }
+
+    updateFromEvent(e);
+
+    function onMove(ev) {
+        if (!scrubbingMusic) return;
+        updateFromEvent(ev);
+    }
+    function onUp() {
+        scrubbingMusic = false;
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+    }
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+}
+
+function checkMusicResult() {
+    if (!musicState) return;
+    const wave = MUSIC_WAVES[musicState.wave];
+    if (!wave) return;
+
+    let isMatch = true;
+    for (let i = 0; i < wave.notes.length; i++) {
+        if (wave.notes[i] !== musicState.userNotes[i]) {
+            isMatch = false;
+            break;
+        }
+    }
+
+    if (isMatch) {
+        playVictorySound();
+        musicState.wave++;
+        saveMusicProgress();
+
+        if (musicState.wave >= MUSIC_WAVES.length) {
+            setMusicFeedback("🏆 Все 3 волны пройдены! Начисляем награду...", "var(--lime)");
+            const ansInput = document.getElementById("task-answer-input");
+            if (ansInput) ansInput.value = MUSIC_ANSWER;
+            setTimeout(() => sendAnswer(), 800);
+            renderMusicBoard();
+            updateMusicTransportUI();
+        } else {
+            const nextWave = MUSIC_WAVES[musicState.wave];
+            musicState.slots = nextWave.notes.length;
+            musicState.userNotes = new Array(musicState.slots).fill(null);
+            musicPlayback.currentMs = 0;
+            musicPlayback.baseMs = 0;
+            musicPlayback.lastElapsed = 0;
+            musicPlayback.isPlaying = false;
+            musicPlayback.isPaused = false;
+            musicPlayback.mode = null;
+            renderMusicBoard();
+            updateMusicTransportUI();
+            setMusicFeedback(`✅ Верно! Следующая волна: ${nextWave.title}`, "var(--lime)");
+        }
+    } else {
+        playErrorSound();
+        musicState.attemptsLeft--;
+        saveMusicProgress();
+        musicPlayback.currentMs = 0;
+        musicPlayback.baseMs = 0;
+        musicPlayback.lastElapsed = 0;
+        musicPlayback.isPlaying = false;
+        musicPlayback.isPaused = false;
+        musicPlayback.mode = null;
+        renderMusicBoard();
+        updateMusicTransportUI();
+
+        if (musicState.attemptsLeft <= 0) {
+            setMusicFeedback("❌ Мелодия не совпала. Попытки закончились!", "#f87171");
+        } else {
+            setMusicFeedback(`❌ Не та мелодия! Осталось попыток: ${musicState.attemptsLeft}.`, "#f87171");
+        }
+    }
 }

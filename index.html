@@ -6,7 +6,7 @@
     <title>ЛаймКрафт Hub</title>
     <link rel="icon" href="beb.png"/>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script>
-    <link rel="stylesheet" href="mog.css?v=30">
+    <link rel="stylesheet" href="mog.css?v=35">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
@@ -778,6 +778,65 @@
             <p id="graph-feedback" style="margin-top:10px; font-weight:600; font-size:14px;"></p>
         </div>
 
+                        <div id="task-music-wrap" style="display:none;">
+            <div class="music-head">
+                <span id="music-wave-label">Волна 1 • Jingle Bells</span>
+                <span class="music-attempts">Попыток: <strong id="music-attempts">9</strong>/9</span>
+            </div>
+
+            <div class="music-controls">
+                <button class="btn" type="button" id="btn-music-target" onclick="toggleMusicPlayback('target')">▶ Послушать мелодию</button>
+                <button class="btn btn-secondary" type="button" id="btn-music-user" onclick="toggleMusicPlayback('user')">▶ Проиграть мою</button>
+                <button class="btn btn-secondary" type="button" id="btn-music-rewind" onclick="musicRewind()" title="В начало">⏮ В начало</button>
+                <button class="btn btn-secondary" type="button" id="btn-music-clear" onclick="clearUserMelody()">✕ Очистить</button>
+            </div>
+
+            <div class="music-sheet">
+                <div class="music-clef" aria-hidden="true">
+                    <img src="kluch.png" alt="Скрипичный ключ" class="clef-img"/>
+                </div>
+
+                <div class="music-staff-wrap">
+                    <div class="music-staff" id="music-staff"
+                         onclick="onMusicStaffClick(event)"
+                         onmousemove="onMusicStaffMove(event)"
+                         onmouseleave="onMusicStaffLeave()">
+                        <div class="staff-line" style="top:16%"></div>
+                        <div class="staff-line" style="top:32%"></div>
+                        <div class="staff-line" style="top:48%"></div>
+                        <div class="staff-line" style="top:64%"></div>
+                        <div class="staff-line" style="top:80%"></div>
+
+                        <div class="staff-hover-col" id="staff-hover-col"></div>
+                        <div class="staff-bars" id="staff-bars"></div>
+                        <div class="staff-notes" id="staff-notes"></div>
+                        <div class="music-ghost-note" id="music-ghost-note" style="display:none;"></div>
+                        <div class="music-playhead" id="music-playhead"></div>
+                    </div>
+                    <div class="staff-labels" aria-hidden="true">
+                        <span style="top:32%">Ре</span>
+                        <span style="top:40%">До</span>
+                        <span style="top:48%">Си</span>
+                        <span style="top:56%">Ля</span>
+                        <span style="top:64%">Соль</span>
+                        <span style="top:72%">Фа</span>
+                        <span style="top:80%">Ми</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="music-scrubber-wrap" id="music-scrubber-wrap">
+                <span class="music-scrubber-time" id="music-time-label">0.0 / 0.0 с</span>
+                <div class="music-scrubber" id="music-scrubber" onpointerdown="startMusicScrub(event)">
+                    <div class="music-scrubber-fill" id="music-scrubber-fill"></div>
+                    <div class="music-scrubber-thumb" id="music-scrubber-thumb"></div>
+                </div>
+                <span class="music-scrubber-col" id="music-col-label">Колонка 1</span>
+            </div>
+
+            <p id="music-feedback" class="music-feedback">Нажимай на стан, чтобы ставить ноты. Пустая колонка — пауза.</p>
+        </div>
+
 
         <div id="task-puzzle-wrap" style="display:none;">
             <div class="puzzle-head">
@@ -918,6 +977,6 @@
 
 <canvas id="snow-canvas"></canvas>
 
-<script src="dapp.js?v=31"></script>
+<script src="dapp.js?v=35"></script>
 </body>
 </html>

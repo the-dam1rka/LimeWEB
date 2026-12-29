@@ -838,6 +838,50 @@
         </div>
 
 
+
+
+                        <div id="task-prog-wrap" style="display:none;">
+            <div class="prog-variant-toggle" id="prog-variant-toggle">
+                <button type="button" class="variant-btn active" data-variant="vibe" onclick="switchProgVariant('vibe')">
+                    Йети и 5 рулонов <span class="variant-reward">+45 ❄️</span>
+                </button>
+                <button type="button" class="variant-btn" data-variant="mogi" onclick="switchProgVariant('mogi')">
+                    Маленькому графу холодно зимой <span class="variant-reward">+60 ❄️</span>
+                </button>
+            </div>
+
+            <div class="prog-question-text" id="prog-question-text"></div>
+
+            <div class="ide-topbar">
+                <div class="ide-topbar-left">
+                    <select id="prog-lang-select" class="ide-lang-select" onchange="switchProgLang(this.value)">
+                        <option value="cpp">C++</option>
+                        <option value="py">Python</option>
+                    </select>
+                    <a href="https://www.codechef.com/ide" target="_blank" rel="noopener" class="ide-external-link">
+                        Открыть CodeChef для тестов ↗
+                    </a>
+                </div>
+                <div class="ide-topbar-right">
+                    <button class="ide-run-btn" type="button" id="prog-run-btn" onclick="checkAllProgTests()">
+                        ✓ Проверить все тесты
+                    </button>
+                </div>
+            </div>
+
+            <div class="ide-editor-pane">
+                <div class="ide-gutter" id="prog-gutter">1</div>
+                <textarea id="prog-code" class="ide-editor" spellcheck="false"
+                          oninput="syncProgEditor()" onscroll="syncProgScroll()"></textarea>
+            </div>
+
+            <div class="prog-examples-grid" id="prog-examples-grid"></div>
+
+            <div class="prog-tests" id="prog-tests"></div>
+            <p id="prog-feedback" class="prog-feedback"></p>
+        </div>
+
+
         <div id="task-puzzle-wrap" style="display:none;">
             <div class="puzzle-head">
                 <span style="color:var(--text-muted); font-size:13px;">Собери картинку по порядку (1 → 15)</span>

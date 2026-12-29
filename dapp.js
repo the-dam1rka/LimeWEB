@@ -473,6 +473,7 @@ function closeModal(id) {
         if (typeof stopPuzzleTimer === "function") stopPuzzleTimer();
         if (typeof stopGraphAnimation === "function") stopGraphAnimation();
         if (typeof stopMusicAll === "function") stopMusicAll(); // <-- ДОБАВИТЬ
+        progSubmitting = false;
     }
 }
 
@@ -816,11 +817,12 @@ function openTaskModal(task, isDone) {
     const tableTask = isTableTask(task);
     const graphTask = isGraphTask(task);
     const musicTask = isMusicTask(task);
+    const progTask = isProgTask(task);
 
     // Окно шире для интерактивных/табличных заданий
     document.querySelector("#task-modal .modal").classList.toggle(
         "modal-wide",
-        findTask || tableTask || graphTask || musicTask
+        findTask || tableTask || graphTask || musicTask || progTask
     );
 
     // Шапка модалки
@@ -848,12 +850,13 @@ function openTaskModal(task, isDone) {
     const tableWrap = document.getElementById("task-table-wrap");
     const graphWrap = document.getElementById("task-graph-wrap");
     const musicWrap = document.getElementById("task-music-wrap");
+    const progWrap = document.getElementById("task-prog-wrap");
     const answerBlock = document.getElementById("task-answer-block");
     const fileEl = document.getElementById("task-file");
     const feedback = document.getElementById("task-feedback");
 
     // 1. Сначала прячем ВСЕ спец-режимы, чтобы ничего не висело с прошлого задания
-    [puzzleWrap, findWrap, tableWrap, graphWrap, musicWrap].forEach(el => {
+    [puzzleWrap, findWrap, tableWrap, graphWrap, musicWrap, progWrap].forEach(el => {
         if (el) el.style.display = "none";
     });
 
@@ -873,7 +876,7 @@ function openTaskModal(task, isDone) {
     }
 
     // 4. Файл задания
-        if (task.file_url) {
+    if (task.file_url) {
         fileEl.href = task.file_url;
         fileEl.innerText = "📎 " + (task.file_name || "Скачать файл задания");
         fileEl.style.display = "inline-flex";
@@ -896,10 +899,18 @@ function openTaskModal(task, isDone) {
         answerBlock.style.display = "none";
         feedback.style.color = "#f87171";
         feedback.innerText = "❌ Попытки закончились! Этот день больше недоступен.";
+    } else if (progTask) {
+        answerBlock.style.display = "none";
+        if (progWrap) progWrap.style.display = "block";
+        initProgForTask(task);
     } else if (musicTask) {
         answerBlock.style.display = "none";
         if (musicWrap) musicWrap.style.display = "block";
         initMusicForTask(task);
+    } else if (findTask) {
+        answerBlock.style.display = "none";
+        if (findWrap) findWrap.style.display = "block";
+        initFindForTask(task);
     } else if (graphTask) {
         answerBlock.style.display = "none";
         if (graphWrap) graphWrap.style.display = "block";
@@ -908,10 +919,6 @@ function openTaskModal(task, isDone) {
         answerBlock.style.display = "none";
         if (puzzleWrap) puzzleWrap.style.display = "block";
         initPuzzleForTask(task);
-    } else if (findTask) {
-        answerBlock.style.display = "none";
-        if (findWrap) findWrap.style.display = "block";
-        initFindForTask(task);
     } else if (tableTask) {
         // Для таблицы поле ответа (имя) остаётся видимым
         answerBlock.style.display = "block";
@@ -2079,7 +2086,6 @@ function isGraphTask(task) {
     if (!task) return false;
     return task.file_name === "graph"
         || (task.title || "").toLowerCase().includes("график")
-        || (task.title || "").toLowerCase().includes("пингвин")
         || task.day === GRAPH_DAY;
 }
 
@@ -2628,13 +2634,13 @@ const MUSIC_GATE_MS = 160;   // сколько реально звучит но�
 
 // 5 линий стана: 16%, 32%, 48%, 64%, 80%
 const MUSIC_NOTES = [
-    { name: "Ми",   freq: 329.63, y: 80.0 }, // 0: E4 (нижняя линия)
-    { name: "Фа",   freq: 349.23, y: 72.0 }, // 1: F4 (промежуток)
-    { name: "Соль", freq: 392.00, y: 64.0 }, // 2: G4 (2-я линия)
-    { name: "Ля",   freq: 440.00, y: 56.0 }, // 3: A4 (промежуток)
-    { name: "Си",   freq: 493.88, y: 48.0 }, // 4: B4 (средняя линия)
-    { name: "До",   freq: 523.25, y: 40.0 }, // 5: C5 (промежуток)
-    { name: "Ре",   freq: 587.33, y: 32.0 }  // 6: D5 (4-я линия)
+    {name: "Ми", freq: 329.63, y: 80.0}, // 0: E4 (нижняя линия)
+    {name: "Фа", freq: 349.23, y: 72.0}, // 1: F4 (промежуток)
+    {name: "Соль", freq: 392.00, y: 64.0}, // 2: G4 (2-я линия)
+    {name: "Ля", freq: 440.00, y: 56.0}, // 3: A4 (промежуток)
+    {name: "Си", freq: 493.88, y: 48.0}, // 4: B4 (средняя линия)
+    {name: "До", freq: 523.25, y: 40.0}, // 5: C5 (промежуток)
+    {name: "Ре", freq: 587.33, y: 32.0}  // 6: D5 (4-я линия)
 ];
 
 // null = пауза (пустая колонка)
@@ -2692,15 +2698,24 @@ function getMusicCtx() {
 async function ensureMusicCtx() {
     const ctx = getMusicCtx();
     if (ctx.state === "suspended") {
-        try { await ctx.resume(); } catch (e) {}
+        try {
+            await ctx.resume();
+        } catch (e) {
+        }
     }
     return ctx;
 }
 
 function stopActiveOscs() {
     activeOscs.forEach(o => {
-        try { o.stop(); } catch (e) {}
-        try { o.disconnect(); } catch (e) {}
+        try {
+            o.stop();
+        } catch (e) {
+        }
+        try {
+            o.disconnect();
+        } catch (e) {
+        }
     });
     activeOscs = [];
 }
@@ -2767,8 +2782,9 @@ function loadMusicProgress(day) {
             const p = JSON.parse(raw);
             if (p && typeof p.wave === "number" && typeof p.attemptsLeft === "number") return p;
         }
-    } catch (e) {}
-    return { wave: 0, attemptsLeft: MUSIC_MAX_ATTEMPTS };
+    } catch (e) {
+    }
+    return {wave: 0, attemptsLeft: MUSIC_MAX_ATTEMPTS};
 }
 
 function saveMusicProgress() {
@@ -2778,7 +2794,8 @@ function saveMusicProgress() {
             wave: musicState.wave,
             attemptsLeft: musicState.attemptsLeft
         }));
-    } catch (e) {}
+    } catch (e) {
+    }
 }
 
 function hideMusicPlayhead() {
@@ -2963,7 +2980,10 @@ function onMusicStaffMove(event) {
     let nearestIdx = 0, minDist = Infinity;
     MUSIC_NOTES.forEach((n, idx) => {
         const d = Math.abs(n.y - relY);
-        if (d < minDist) { minDist = d; nearestIdx = idx; }
+        if (d < minDist) {
+            minDist = d;
+            nearestIdx = idx;
+        }
     });
     const note = MUSIC_NOTES[nearestIdx];
 
@@ -3015,7 +3035,10 @@ function onMusicStaffClick(event) {
     let nearestIdx = 0, minDist = Infinity;
     MUSIC_NOTES.forEach((n, idx) => {
         const d = Math.abs(n.y - relY);
-        if (d < minDist) { minDist = d; nearestIdx = idx; }
+        if (d < minDist) {
+            minDist = d;
+            nearestIdx = idx;
+        }
     });
 
     if (musicState.userNotes[col] === nearestIdx) {
@@ -3239,11 +3262,13 @@ function startMusicScrub(e) {
         if (!scrubbingMusic) return;
         updateFromEvent(ev);
     }
+
     function onUp() {
         scrubbingMusic = false;
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
     }
+
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
 }
@@ -3306,4 +3331,471 @@ function checkMusicResult() {
             setMusicFeedback(`❌ Не та мелодия! Осталось попыток: ${musicState.attemptsLeft}.`, "#f87171");
         }
     }
+}
+
+
+/* ================= КОМПИЛЯТОР: ВАЙБИК / МОГИЛЬНИК (29 ДЕК) ================= */
+const PROG_DAY = 29;
+const UAPI_KEY = "uapi-5yplldgr47RJnBvfmddxzrFezq4ICg5NmXZp7nvW";
+const MOD_TREE = 1000000007;
+
+function modPowBig(base, exp, mod) {
+    let res = 1n;
+    let b = BigInt(base) % BigInt(mod);
+    let e = BigInt(exp);
+    const m = BigInt(mod);
+    while (e > 0n) {
+        if (e & 1n) res = (res * b) % m;
+        b = (b * b) % m;
+        e >>= 1n;
+    }
+    return Number(res);
+}
+
+function treeExpected(n) {
+    return (modPowBig(2, n, MOD_TREE) - 1 + MOD_TREE) % MOD_TREE;
+}
+
+const PROG_VARIANTS = {
+    vibe: {
+        title: "🌴 Вайбик: Максимум кратный 5",
+        reward: 45,
+        token: "vibe-win",
+        question:
+`Йети заперся в подсобном туалете и наотрез отказывается выходить, пока ему не принесут запас туалетной бумаги на все праздники.
+
+Проблема в его суеверии: он принимает только партии, где количество рулонов кратно 5, и требует самую большую такую партию. Если принести меньше, то он обидется и останется там до некст Нового года.
+
+Напиши программу, которая среди поступивших партий находит максимальное число рулонов, кратное 5.
+
+Вход: сначала число N — количество партий, затем N чисел (количество рулонов в каждой). В последовательности всегда есть число, кратное 5. N <= 1000, числа <= 30000.
+Выход: одно число — максимальное число рулонов, кратное 5.
+
+Можно написать функцию solve(a), где a — список/массив чисел, либо полную программу со стандартным вводом/выводом.`,
+        examples: [
+            { input: "3\n10\n25\n12", output: "25" },
+            { input: "5\n10\n20\n30\n15\n7", output: "30" }
+        ],
+        tests: [
+            { arr: [10, 25, 12], stdin: "3\n10\n25\n12", label: "10, 25, 12", expected: 25 },
+            { arr: [5], stdin: "1\n5", label: "5", expected: 5 },
+            { arr: [10, 20, 30, 15, 7], stdin: "5\n10\n20\n30\n15\n7", label: "10, 20, 30, 15, 7", expected: 30 },
+            { arr: [100, 55, 25, 12], stdin: "4\n100\n55\n25\n12", label: "100, 55, 25, 12", expected: 100 },
+            { arr: [9995, 12345, 30000, 14], stdin: "4\n9995\n12345\n30000\n14", label: "9995, 12345, 30000, 14", expected: 30000 }
+        ],
+        cpp: {
+            defaultCode:
+`#include <iostream>
+#include <vector>
+using namespace std;
+
+long long solve(vector<int> a) {
+    // твой код здесь
+    return 0;
+}`,
+            buildHarness: (tests) => `
+// ---- автотесты ----
+int main() {
+    ${tests.map(t => `cout << solve({${t.arr.join(",")}}) << "\\n";`).join("\n    ")}
+    return 0;
+}`
+        },
+        py: {
+            defaultCode:
+`def solve(a):
+    # твой код здесь
+    return 0`,
+            buildHarness: (tests) => `
+# ---- автотесты ----
+for _arr in ${JSON.stringify(tests.map(t => t.arr))}:
+    try:
+        print(solve(_arr))
+    except Exception as _e:
+        print(f"ERR:{_e}")`
+        }
+    },
+
+    mogi: {
+        title: "☠️ Могильник: Ёлка отрезков",
+        reward: 75,
+        token: "mogi-win",
+        question:
+`
+Граф Графыч получил от Копатыча подарок: ёлочку, да не простую, а с секретом: с каждой вершины (кроме нижних) отходят две ветки вниз!
+
+Если подвесить её за верхушку:
+        0
+       / \\
+      1   2
+     / \\ / \\
+    3  4 5  6
+    ...
+
+На вход даётся количество уровней ёлочки N (0 <= N <= 10^8). На первом уровне вершина 0, на втором: 1 и 2, на третьем: 3, 4, 5, 6 и т.д.
+
+Выведите количество вершин (иголок) в такой ёлке по модулю 10^9 + 7.
+
+Можно написать функцию solve(n), либо полную программу со стандартным вводом/выводом.
+
+Ограничение: 1 сек
+Примечание: Все решения через ИИ будут забанены!! С большим штрафом!!!`,
+        examples: [
+            { input: "3", output: "7" },
+            { input: "0", output: "0" }
+        ],
+        tests: [
+            { n: 3, stdin: "3", label: "N = 3", expected: treeExpected(3) },
+            { n: 0, stdin: "0", label: "N = 0", expected: treeExpected(0) },
+            { n: 1, stdin: "1", label: "N = 1", expected: treeExpected(1) },
+            { n: 10, stdin: "10", label: "N = 10", expected: treeExpected(10) },
+            { n: 100000000, stdin: "100000000", label: "N = 10^8", expected: treeExpected(100000000) }
+        ],
+        cpp: {
+            defaultCode:
+`#include <iostream>
+using namespace std;
+
+const long long MOD = 1000000007LL;
+
+long long solve(long long n) {
+    // твой код здесь
+    return 0;
+}`,
+            buildHarness: (tests) => `
+// ---- автотесты ----
+int main() {
+    ${tests.map(t => `cout << solve(${t.n}) << "\\n";`).join("\n    ")}
+    return 0;
+}`
+        },
+        py: {
+            defaultCode:
+`MOD = 10**9 + 7
+
+def solve(n):
+    # твой код здесь
+    return 0`,
+            buildHarness: (tests) => `
+# ---- автотесты ----
+for _n in ${JSON.stringify(tests.map(t => t.n))}:
+    try:
+        print(solve(_n))
+    except Exception as _e:
+        print(f"ERR:{_e}")`
+        }
+    }
+};
+
+let progCurrentLang = "cpp";
+let progCurrentVariant = localStorage.getItem("lc_prog_variant") || "vibe";
+if (!PROG_VARIANTS[progCurrentVariant]) progCurrentVariant = "vibe";
+let progSubmitting = false;
+let progSolved = false;
+
+function isProgTask(task) {
+    if (!task) return false;
+    const t = (task.title || "").toLowerCase();
+    return task.day === PROG_DAY
+        || task.file_name === "prog"
+        || t.includes("програм")
+        || t.includes("компилятор")
+        || t.includes("могильник")
+        || t.includes("вайбик");
+}
+
+function progCodeKey(variant, lang) {
+    return `lc_prog_code_${variant}_${lang}`;
+}
+
+function initProgForTask(task) {
+    progSubmitting = false;
+    progSolved = false;
+
+    const testsEl = document.getElementById("prog-tests");
+    const fb = document.getElementById("prog-feedback");
+    if (testsEl) testsEl.innerHTML = "";
+    if (fb) { fb.innerText = ""; fb.style.color = ""; }
+
+    let savedLang = localStorage.getItem("lc_prog_lang");
+    if (savedLang !== "cpp" && savedLang !== "py") savedLang = "cpp";
+    progCurrentLang = savedLang;
+
+    let savedVariant = localStorage.getItem("lc_prog_variant");
+    if (!PROG_VARIANTS[savedVariant]) savedVariant = "vibe";
+    progCurrentVariant = savedVariant;
+
+    const sel = document.getElementById("prog-lang-select");
+    if (sel) sel.value = progCurrentLang;
+
+    applyProgVariantUI();
+    loadProgCode();
+    syncProgEditor();
+    updateProgButtons();
+}
+
+function applyProgVariantUI() {
+    const v = PROG_VARIANTS[progCurrentVariant];
+
+    document.querySelectorAll(".variant-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.variant === progCurrentVariant);
+        btn.disabled = progSubmitting || progSolved;
+    });
+
+    const qEl = document.getElementById("prog-question-text");
+    if (qEl) qEl.textContent = v.question;
+
+    const exGrid = document.getElementById("prog-examples-grid");
+    if (exGrid) {
+        exGrid.innerHTML = v.examples.map((ex, idx) => `
+            <div class="prog-example-card">
+                <div class="prog-example-title">Пример ${idx + 1}</div>
+                <div class="prog-example-body"><code>${ex.input.replace(/\n/g, " ")}</code></div>
+            </div>
+            <div class="prog-example-card">
+                <div class="prog-example-title">Вывод</div>
+                <div class="prog-example-body"><code>${ex.output}</code></div>
+            </div>
+        `).join("");
+    }
+}
+
+function loadProgCode() {
+    const editor = document.getElementById("prog-code");
+    if (!editor) return;
+    const cfg = PROG_VARIANTS[progCurrentVariant][progCurrentLang];
+    const saved = localStorage.getItem(progCodeKey(progCurrentVariant, progCurrentLang));
+    editor.value = saved || cfg.defaultCode;
+}
+
+function syncProgEditor() {
+    const editor = document.getElementById("prog-code");
+    const gutter = document.getElementById("prog-gutter");
+    if (!editor || !gutter) return;
+    localStorage.setItem(progCodeKey(progCurrentVariant, progCurrentLang), editor.value);
+    const lines = editor.value.split("\n").length;
+    let g = "";
+    for (let i = 1; i <= lines; i++) g += i + "\n";
+    gutter.textContent = g;
+    gutter.scrollTop = editor.scrollTop;
+}
+
+function syncProgScroll() {
+    const editor = document.getElementById("prog-code");
+    const gutter = document.getElementById("prog-gutter");
+    if (editor && gutter) gutter.scrollTop = editor.scrollTop;
+}
+
+function switchProgLang(lang) {
+    if (progSubmitting || progSolved) return;
+    if (lang !== "cpp" && lang !== "py") return;
+
+    const editor = document.getElementById("prog-code");
+    if (editor) localStorage.setItem(progCodeKey(progCurrentVariant, progCurrentLang), editor.value);
+
+    progCurrentLang = lang;
+    localStorage.setItem("lc_prog_lang", lang);
+    loadProgCode();
+    syncProgEditor();
+
+    const testsEl = document.getElementById("prog-tests");
+    const fb = document.getElementById("prog-feedback");
+    if (testsEl) testsEl.innerHTML = "";
+    if (fb) fb.innerText = "";
+}
+
+function switchProgVariant(variant) {
+    if (progSubmitting || progSolved) return;
+    if (!PROG_VARIANTS[variant]) return;
+
+    const editor = document.getElementById("prog-code");
+    if (editor) localStorage.setItem(progCodeKey(progCurrentVariant, progCurrentLang), editor.value);
+
+    progCurrentVariant = variant;
+    localStorage.setItem("lc_prog_variant", variant);
+
+    applyProgVariantUI();
+    loadProgCode();
+    syncProgEditor();
+
+    const testsEl = document.getElementById("prog-tests");
+    const fb = document.getElementById("prog-feedback");
+    if (testsEl) testsEl.innerHTML = "";
+    if (fb) { fb.innerText = ""; fb.style.color = ""; }
+}
+
+function updateProgButtons() {
+    const runBtn = document.getElementById("prog-run-btn");
+    if (runBtn) runBtn.disabled = progSubmitting || progSolved;
+    document.querySelectorAll(".variant-btn").forEach(btn => {
+        btn.disabled = progSubmitting || progSolved;
+    });
+}
+
+async function executeOnUAPI(langName, source, stdin = "", timeoutMs = 3000) {
+    try {
+        const res = await fetch("https://uapis.cn/api/v1/execution/run", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${UAPI_KEY}`
+            },
+            body: JSON.stringify({
+                language: langName,
+                code: source,
+                stdin: stdin,
+                timeout_ms: timeoutMs
+            })
+        });
+
+        if (res.status === 429) return { error: "429 Слишком много запросов. Подожди пару секунд." };
+        if (!res.ok) return { error: "HTTP " + res.status };
+
+        const data = await res.json();
+        if (data.status && data.status !== "success") {
+            const err = data.stderr || data.stdout || data.status;
+            return { error: String(err).trim() };
+        }
+        return { stdout: data.stdout || "", stderr: data.stderr || "" };
+    } catch (e) {
+        return { error: "Повтори еще раз или попробуй позже." };
+    }
+}
+
+async function executeOnUAPIWithRetry(langName, source, stdin = "", timeoutMs = 3000) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const res = await executeOnUAPI(langName, source, stdin, timeoutMs);
+        if (!res.error || !res.error.includes("429")) return res;
+        await new Promise(r => setTimeout(r, 1500));
+    }
+    return { error: "Херли так много запросов!? 429" };
+}
+
+async function saveProgSolutionToDb(code, variant) {
+    try {
+        localStorage.setItem(`lc_prog_solved_day${activeTaskDay}`, `[${variant}] ` + code);
+    } catch (e) {}
+
+    if (!currentUser || !currentUser.token) return;
+    try {
+        await sb.rpc("save_task_solution", {
+            p_token: currentUser.token,
+            p_day: activeTaskDay,
+            p_code: `[${variant}]\n` + code
+        });
+    } catch (e) {
+        console.warn("Не удалось сохранить код в БД:", e);
+    }
+}
+
+function detectFullProgram(code) {
+    if (progCurrentLang === "cpp") return /main\s*\(/.test(code);
+    if (progCurrentLang === "py") return /input\s*\(|sys\.stdin/.test(code);
+    return false;
+}
+
+async function checkAllProgTests() {
+    if (progSubmitting || progSolved) return;
+
+    const editor = document.getElementById("prog-code");
+    const testsEl = document.getElementById("prog-tests");
+    const fb = document.getElementById("prog-feedback");
+    if (!editor || !testsEl || !fb) return;
+
+    progSubmitting = true;
+    updateProgButtons();
+    fb.style.color = "var(--text-muted)";
+    fb.innerText = "Проверяем...";
+    testsEl.innerHTML = "";
+
+    const timeoutMs = progCurrentVariant === "mogi" ? 1000 : 3000;
+    const variantCfg = PROG_VARIANTS[progCurrentVariant];
+    const langCfg = variantCfg[progCurrentLang];
+    const tests = variantCfg.tests;
+    const code = editor.value;
+    const isFull = detectFullProgram(code);
+    const uapiLang = progCurrentLang === "cpp" ? "cpp" : "python";
+    let results = [];
+
+    if (isFull) {
+        for (let i = 0; i < tests.length; i++) {
+            const t = tests[i];
+            fb.innerText = `Выполняем тест ${i + 1} из ${tests.length}...`;
+            const res = await executeOnUAPIWithRetry(uapiLang, code, t.stdin, timeoutMs);
+
+            if (i < tests.length - 1) await new Promise(r => setTimeout(r, 1100));
+
+            if (res.error) {
+                results.push({ ...t, out: res.error, ok: false });
+            } else {
+                const outClean = (res.stdout || "").trim().split(/\r?\n/).pop().trim();
+                const outNum = Number(outClean);
+                results.push({ ...t, out: outClean || "(пусто)", ok: Number.isFinite(outNum) && outNum === t.expected });
+            }
+        }
+    } else {
+        const fullSource = code + "\n" + langCfg.buildHarness(tests);
+        const res = await executeOnUAPIWithRetry(uapiLang, fullSource, "", timeoutMs);
+
+        if (res.error) {
+            fb.style.color = "#f87171";
+            fb.innerText = "Ошибка: " + res.error;
+            progSubmitting = false;
+            updateProgButtons();
+            return;
+        }
+
+        const lines = (res.stdout || "").trim().split(/\r?\n/).filter(Boolean);
+        if (!lines.length) {
+            fb.style.color = "#f87171";
+            fb.innerText = "Код ничего не вывел. Проверь, что solve возвращает число.";
+            progSubmitting = false;
+            updateProgButtons();
+            return;
+        }
+
+        results = tests.map((t, i) => {
+            const line = lines[i];
+            if (!line) return { ...t, out: "нет ответа", ok: false };
+            const outClean = line.trim();
+            if (outClean.startsWith("ERR:")) return { ...t, out: outClean.slice(4), ok: false };
+            const outNum = Number(outClean);
+            return { ...t, out: outClean, ok: Number.isFinite(outNum) && outNum === t.expected };
+        });
+    }
+
+    renderProgTestResults(results);
+
+    const allOk = results.every(r => r.ok);
+    progSubmitting = false;
+
+    if (allOk) {
+        progSolved = true;
+        updateProgButtons();
+        fb.style.color = "var(--lime)";
+        fb.innerText = "🎉 Все 5 тестов пройдены! Сохраняем решение и начисляем награду...";
+        if (typeof playVictorySound === "function") playVictorySound();
+
+        await saveProgSolutionToDb(code, progCurrentVariant);
+
+        const ansInput = document.getElementById("task-answer-input");
+        if (ansInput) ansInput.value = variantCfg.token;
+
+        setTimeout(() => sendAnswer(), 500);
+    } else {
+        updateProgButtons();
+        const passed = results.filter(r => r.ok).length;
+        fb.style.color = "#f87171";
+        fb.innerText = `Пройдено тестов: ${passed} из ${results.length}. Попробуй ещё раз.`;
+    }
+}
+
+function renderProgTestResults(results) {
+    const testsEl = document.getElementById("prog-tests");
+    if (!testsEl) return;
+    testsEl.innerHTML = results.map((r, i) => `
+        <div class="prog-test-row ${r.ok ? "ok" : "fail"}">
+            <span>Тест ${i + 1}: <b>${r.label}</b></span>
+            <span>ожидалось: <b>${r.expected}</b> · получено: <b>${String(r.out)}</b> ${r.ok ? "✅" : "❌"}</span>
+        </div>
+    `).join("");
 }

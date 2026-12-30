@@ -1,6 +1,67 @@
 const SUPABASE_URL = "https://cexmplciidrwrnnpalrj.supabase.co";
 const SUPABASE_KEY = "sb_publishable__eDB6Fgynff6VUMgYzkteg_WN7OO7PY";
 
+/* ================= TOASTS ================= */
+function showToast(message, type = 'success', duration = 3000) {
+    let container = document.getElementById('toast-container');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'toast-container';
+        container.className = 'toast-container';
+        document.body.appendChild(container);
+    }
+
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    if (typeof message === 'object' && message !== null) {
+        toast.className = `toast ${message.type || type}`;
+        if (message.html) toast.innerHTML = message.html;
+        else toast.textContent = message.text || '';
+        duration = message.duration || duration;
+    } else {
+        toast.textContent = message;
+    }
+    container.appendChild(toast);
+
+    setTimeout(() => {
+        toast.classList.add('hide');
+        toast.addEventListener('animationend', () => toast.remove(), { once: true });
+    }, duration);
+}
+
+function showCoinGainToast(amount, extra = '') {
+    if (!amount || amount <= 0) return;
+    showToast({
+        type: 'coin',
+        html: `<img src="snowcoin.png" class="snow-ico" alt="❄️"><span>+${amount}</span>${extra ? `<span class="coin-extra">${escapeHtml(extra)}</span>` : ''}`,
+        duration: 3200
+    });
+}
+
+let coinSoundTimer = null;
+function playCoinSoundDebounced() {
+    if (coinSoundTimer) clearTimeout(coinSoundTimer);
+    coinSoundTimer = setTimeout(() => {
+        coinSoundTimer = null;
+        if (typeof playVictorySound === 'function') playVictorySound();
+    }, 80);
+}
+
+function applyBalance(newBalance, options = {}) {
+    if (!currentUser || typeof newBalance !== 'number') return;
+
+    const prev = typeof currentUser.balance === 'number' ? currentUser.balance : newBalance;
+    currentUser.balance = newBalance;
+    localStorage.setItem('lc_user', JSON.stringify(currentUser));
+    updateUserUI();
+
+    const delta = newBalance - prev;
+    if (delta > 0 && !options.silent) {
+        showCoinGainToast(delta, options.label || '');
+        playCoinSoundDebounced();
+    }
+}
+
 const GIFT_CLOSED_IMG = "giftcl.png";
 const GIFT_OPEN_IMG = "giftop.png";
 
@@ -353,24 +414,43 @@ const SEASONS_DATA = {
 };
 
 async function initApp() {
+    // 1. Обработка ссылки с промокодом (?promo=TG25 или ?p=TG25)
+    const params = new URLSearchParams(window.location.search);
+    const promoFromUrl = params.get('promo') || params.get('p');
+    if (promoFromUrl) {
+        localStorage.setItem('lc_pending_promo', promoFromUrl.toUpperCase());
+        params.delete('promo');
+        params.delete('p');
+        const newUrl = window.location.pathname
+            + (params.toString() ? '?' + params.toString() : '')
+            + window.location.hash;
+        history.replaceState(null, '', newUrl);
+    }
+
+    // 2. Базовая отрисовка интерфейса
     updateUserUI();
     updateEmailHint();
-    selectSeason(1, document.querySelector(".season-tab"));
     await loadShopItems();
     renderShopGrid();
     initCraftImages();
 
+    // 3. Восстановление текущей вкладки по хэшу или localStorage
     const hashSlug = window.location.hash.replace(/^#\/?/, '').toLowerCase();
     const initialPage = SLUG_TO_PAGE[hashSlug] || localStorage.getItem("lc_page") || "home";
     showPage(initialPage, false);
 
-    if (localStorage.getItem("lc_album_open") === "true") toggleAlbum(true);
+    // 4. Восстановление состояния фотоальбома
+    if (localStorage.getItem("lc_album_open") === "true") {
+        toggleAlbum(true);
+    }
 
+    // 5. Ленивая загрузка картинок
     document.querySelectorAll('.photo-card img').forEach(img => {
         img.loading = 'lazy';
         img.decoding = 'async';
     });
 
+    // 6. Косметика, венок, звёзды, градиенты
     if (currentUser) {
         updateWreathUI();
         updateStarUI();
@@ -390,8 +470,20 @@ async function initApp() {
         applyNickGradient();
     }
 
+    // 7. Инициализация Лора/Вики (если функция есть)
+    if (typeof initLorePage === 'function' && initialPage === 'lore') {
+        initLorePage();
+    }
+
+    // 8. Замена снежкоинов и загрузка заданий Лаймдвента
     replaceSnowflakes();
     loadAdventData();
+
+    // 9. Уведомления и отложенный промокод (только если залогинен)
+    if (currentUser && currentUser.token) {
+        await processPendingPromo();
+        await loadNotifications();
+    }
 }
 
 document.addEventListener("click", () => {
@@ -447,6 +539,7 @@ function showPage(pageId, updateHash = true) {
     localStorage.setItem("lc_page", pageId);
     if (pageId === "shop") updateShopBalanceUI();
     if (pageId === "mech-crafts") initCraftImages();
+    if (pageId === "lore") initLorePage();
 
     if (updateHash) {
         const slug = PAGE_TO_SLUG[pageId] ?? "";
@@ -624,6 +717,8 @@ async function loginUser() {
         updateEmailHint();
         closeModal("auth-modal");
         await loadAdventData();
+        await processPendingPromo();
+        await loadNotifications();
     }
 }
 
@@ -818,11 +913,12 @@ function openTaskModal(task, isDone) {
     const graphTask = isGraphTask(task);
     const musicTask = isMusicTask(task);
     const progTask = isProgTask(task);
+    const penguinTask = isPenguinTask(task);
 
     // Окно шире для интерактивных/табличных заданий
     document.querySelector("#task-modal .modal").classList.toggle(
         "modal-wide",
-        findTask || tableTask || graphTask || musicTask || progTask
+        findTask || tableTask || graphTask || musicTask || progTask || penguinTask
     );
 
     // Шапка модалки
@@ -851,12 +947,13 @@ function openTaskModal(task, isDone) {
     const graphWrap = document.getElementById("task-graph-wrap");
     const musicWrap = document.getElementById("task-music-wrap");
     const progWrap = document.getElementById("task-prog-wrap");
+    const penguinWrap = document.getElementById("task-penguin-wrap");
     const answerBlock = document.getElementById("task-answer-block");
     const fileEl = document.getElementById("task-file");
     const feedback = document.getElementById("task-feedback");
 
     // 1. Сначала прячем ВСЕ спец-режимы, чтобы ничего не висело с прошлого задания
-    [puzzleWrap, findWrap, tableWrap, graphWrap, musicWrap, progWrap].forEach(el => {
+    [puzzleWrap, findWrap, tableWrap, graphWrap, musicWrap, progWrap, penguinWrap].forEach(el => {
         if (el) el.style.display = "none";
     });
 
@@ -899,6 +996,10 @@ function openTaskModal(task, isDone) {
         answerBlock.style.display = "none";
         feedback.style.color = "#f87171";
         feedback.innerText = "❌ Попытки закончились! Этот день больше недоступен.";
+    } else if (penguinTask) {
+        answerBlock.style.display = "none";
+        if (penguinWrap) penguinWrap.style.display = "block";
+        initPenguinForTask(task);
     } else if (progTask) {
         answerBlock.style.display = "none";
         if (progWrap) progWrap.style.display = "block";
@@ -948,9 +1049,7 @@ async function sendAnswer() {
         return;
     }
     if (data.status === "correct") {
-        currentUser.balance = data.balance;
-        localStorage.setItem("lc_user", JSON.stringify(currentUser));
-        updateUserUI();
+        applyBalance(data.balance);
         fb.style.color = "var(--lime)";
         fb.innerText = `🎉 Верно! Тебе начислено +${data.reward} ❄️`;
         document.getElementById("task-answer-block").style.display = "none";
@@ -1082,9 +1181,7 @@ async function buyShopItem() {
         return;
     }
     if (data.status === "ok") {
-        currentUser.balance = data.balance;
-        localStorage.setItem("lc_user", JSON.stringify(currentUser));
-        updateUserUI();
+        applyBalance(data.balance);
         updateShopBalanceUI();
         await loadCosmeticsOwnership();
         resEl.innerHTML = `<div style="color:#4ade80;">✅ Куплено! Введи на сервере: <span class="code-badge">/code ${data.code}</span></div>`;
@@ -1381,7 +1478,7 @@ async function saveUserEmail() {
     }
 
     if (typeof data.balance === "number") {
-        currentUser.balance = data.balance;
+        applyBalance(data.balance);
     }
     currentUser.email = data.email || email;
     localStorage.setItem("lc_user", JSON.stringify(currentUser));
@@ -1631,9 +1728,7 @@ async function handlePuzzleSolved() {
         }
 
         if (data.status === "correct") {
-            currentUser.balance = data.balance;
-            localStorage.setItem("lc_user", JSON.stringify(currentUser));
-            updateUserUI();
+            applyBalance(data.balance);
 
             if (fb) {
                 fb.style.color = "var(--lime)";
@@ -1869,9 +1964,7 @@ async function handleFindSolved() {
         }
 
         if (data.status === "correct") {
-            currentUser.balance = data.balance;
-            localStorage.setItem("lc_user", JSON.stringify(currentUser));
-            updateUserUI();
+            applyBalance(data.balance);
 
             if (fb) {
                 fb.style.color = "var(--lime)";
@@ -2435,9 +2528,7 @@ async function finishGraphTask() {
 
         if (data.status === "correct") {
             graphSolved = true;
-            currentUser.balance = data.balance;
-            localStorage.setItem("lc_user", JSON.stringify(currentUser));
-            updateUserUI();
+            applyBalance(data.balance);
             if (fb) {
                 fb.style.color = "var(--lime)";
                 fb.innerText = `🎉 Верно! Начислено +${data.reward} ❄️`;
@@ -2455,9 +2546,7 @@ async function finishGraphTask() {
                     p_formulas: graphUsedFormulas
                 });
                 if (bonusData && bonusData.status === "ok") {
-                    currentUser.balance = bonusData.balance;
-                    localStorage.setItem("lc_user", JSON.stringify(currentUser));
-                    updateUserUI();
+                    applyBalance(bonusData.balance, { label: "бонус" });
                     if (fb) {
                         fb.style.color = "var(--lime)";
                         fb.innerText += ` Уникальное решение! Бонус +${bonusData.bonus} ❄️`;
@@ -3362,7 +3451,7 @@ const PROG_VARIANTS = {
         reward: 45,
         token: "vibe-win",
         question:
-`Йети заперся в подсобном туалете и наотрез отказывается выходить, пока ему не принесут запас туалетной бумаги на все праздники.
+            `Йети заперся в подсобном туалете и наотрез отказывается выходить, пока ему не принесут запас туалетной бумаги на все праздники.
 
 Проблема в его суеверии: он принимает только партии, где количество рулонов кратно 5, и требует самую большую такую партию. Если принести меньше, то он обидется и останется там до некст Нового года.
 
@@ -3373,19 +3462,24 @@ const PROG_VARIANTS = {
 
 Можно написать функцию solve(a), где a — список/массив чисел, либо полную программу со стандартным вводом/выводом.`,
         examples: [
-            { input: "3\n10\n25\n12", output: "25" },
-            { input: "5\n10\n20\n30\n15\n7", output: "30" }
+            {input: "3\n10\n25\n12", output: "25"},
+            {input: "5\n10\n20\n30\n15\n7", output: "30"}
         ],
         tests: [
-            { arr: [10, 25, 12], stdin: "3\n10\n25\n12", label: "10, 25, 12", expected: 25 },
-            { arr: [5], stdin: "1\n5", label: "5", expected: 5 },
-            { arr: [10, 20, 30, 15, 7], stdin: "5\n10\n20\n30\n15\n7", label: "10, 20, 30, 15, 7", expected: 30 },
-            { arr: [100, 55, 25, 12], stdin: "4\n100\n55\n25\n12", label: "100, 55, 25, 12", expected: 100 },
-            { arr: [9995, 12345, 30000, 14], stdin: "4\n9995\n12345\n30000\n14", label: "9995, 12345, 30000, 14", expected: 30000 }
+            {arr: [10, 25, 12], stdin: "3\n10\n25\n12", label: "10, 25, 12", expected: 25},
+            {arr: [5], stdin: "1\n5", label: "5", expected: 5},
+            {arr: [10, 20, 30, 15, 7], stdin: "5\n10\n20\n30\n15\n7", label: "10, 20, 30, 15, 7", expected: 30},
+            {arr: [100, 55, 25, 12], stdin: "4\n100\n55\n25\n12", label: "100, 55, 25, 12", expected: 100},
+            {
+                arr: [9995, 12345, 30000, 14],
+                stdin: "4\n9995\n12345\n30000\n14",
+                label: "9995, 12345, 30000, 14",
+                expected: 30000
+            }
         ],
         cpp: {
             defaultCode:
-`#include <iostream>
+                `#include <iostream>
 #include <vector>
 using namespace std;
 
@@ -3402,7 +3496,7 @@ int main() {
         },
         py: {
             defaultCode:
-`def solve(a):
+                `def solve(a):
     # твой код здесь
     return 0`,
             buildHarness: (tests) => `
@@ -3420,7 +3514,7 @@ for _arr in ${JSON.stringify(tests.map(t => t.arr))}:
         reward: 75,
         token: "mogi-win",
         question:
-`
+            `
 Граф Графыч получил от Копатыча подарок: ёлочку, да не простую, а с секретом: с каждой вершины (кроме нижних) отходят две ветки вниз!
 
 Если подвесить её за верхушку:
@@ -3440,19 +3534,19 @@ for _arr in ${JSON.stringify(tests.map(t => t.arr))}:
 Ограничение: 1 сек
 Примечание: Все решения через ИИ будут забанены!! С большим штрафом!!!`,
         examples: [
-            { input: "3", output: "7" },
-            { input: "0", output: "0" }
+            {input: "3", output: "7"},
+            {input: "0", output: "0"}
         ],
         tests: [
-            { n: 3, stdin: "3", label: "N = 3", expected: treeExpected(3) },
-            { n: 0, stdin: "0", label: "N = 0", expected: treeExpected(0) },
-            { n: 1, stdin: "1", label: "N = 1", expected: treeExpected(1) },
-            { n: 10, stdin: "10", label: "N = 10", expected: treeExpected(10) },
-            { n: 100000000, stdin: "100000000", label: "N = 10^8", expected: treeExpected(100000000) }
+            {n: 3, stdin: "3", label: "N = 3", expected: treeExpected(3)},
+            {n: 0, stdin: "0", label: "N = 0", expected: treeExpected(0)},
+            {n: 1, stdin: "1", label: "N = 1", expected: treeExpected(1)},
+            {n: 10, stdin: "10", label: "N = 10", expected: treeExpected(10)},
+            {n: 100000000, stdin: "100000000", label: "N = 10^8", expected: treeExpected(100000000)}
         ],
         cpp: {
             defaultCode:
-`#include <iostream>
+                `#include <iostream>
 using namespace std;
 
 const long long MOD = 1000000007LL;
@@ -3470,7 +3564,7 @@ int main() {
         },
         py: {
             defaultCode:
-`MOD = 10**9 + 7
+                `MOD = 10**9 + 7
 
 def solve(n):
     # твой код здесь
@@ -3514,7 +3608,10 @@ function initProgForTask(task) {
     const testsEl = document.getElementById("prog-tests");
     const fb = document.getElementById("prog-feedback");
     if (testsEl) testsEl.innerHTML = "";
-    if (fb) { fb.innerText = ""; fb.style.color = ""; }
+    if (fb) {
+        fb.innerText = "";
+        fb.style.color = "";
+    }
 
     let savedLang = localStorage.getItem("lc_prog_lang");
     if (savedLang !== "cpp" && savedLang !== "py") savedLang = "cpp";
@@ -3620,7 +3717,10 @@ function switchProgVariant(variant) {
     const testsEl = document.getElementById("prog-tests");
     const fb = document.getElementById("prog-feedback");
     if (testsEl) testsEl.innerHTML = "";
-    if (fb) { fb.innerText = ""; fb.style.color = ""; }
+    if (fb) {
+        fb.innerText = "";
+        fb.style.color = "";
+    }
 }
 
 function updateProgButtons() {
@@ -3647,17 +3747,17 @@ async function executeOnUAPI(langName, source, stdin = "", timeoutMs = 3000) {
             })
         });
 
-        if (res.status === 429) return { error: "429 Слишком много запросов. Подожди пару секунд." };
-        if (!res.ok) return { error: "HTTP " + res.status };
+        if (res.status === 429) return {error: "429 Слишком много запросов. Подожди пару секунд."};
+        if (!res.ok) return {error: "HTTP " + res.status};
 
         const data = await res.json();
         if (data.status && data.status !== "success") {
             const err = data.stderr || data.stdout || data.status;
-            return { error: String(err).trim() };
+            return {error: String(err).trim()};
         }
-        return { stdout: data.stdout || "", stderr: data.stderr || "" };
+        return {stdout: data.stdout || "", stderr: data.stderr || ""};
     } catch (e) {
-        return { error: "Повтори еще раз или попробуй позже." };
+        return {error: "Повтори еще раз или попробуй позже."};
     }
 }
 
@@ -3667,13 +3767,14 @@ async function executeOnUAPIWithRetry(langName, source, stdin = "", timeoutMs = 
         if (!res.error || !res.error.includes("429")) return res;
         await new Promise(r => setTimeout(r, 1500));
     }
-    return { error: "Херли так много запросов!? 429" };
+    return {error: "Херли так много запросов!? 429"};
 }
 
 async function saveProgSolutionToDb(code, variant) {
     try {
         localStorage.setItem(`lc_prog_solved_day${activeTaskDay}`, `[${variant}] ` + code);
-    } catch (e) {}
+    } catch (e) {
+    }
 
     if (!currentUser || !currentUser.token) return;
     try {
@@ -3725,11 +3826,11 @@ async function checkAllProgTests() {
             if (i < tests.length - 1) await new Promise(r => setTimeout(r, 1100));
 
             if (res.error) {
-                results.push({ ...t, out: res.error, ok: false });
+                results.push({...t, out: res.error, ok: false});
             } else {
                 const outClean = (res.stdout || "").trim().split(/\r?\n/).pop().trim();
                 const outNum = Number(outClean);
-                results.push({ ...t, out: outClean || "(пусто)", ok: Number.isFinite(outNum) && outNum === t.expected });
+                results.push({...t, out: outClean || "(пусто)", ok: Number.isFinite(outNum) && outNum === t.expected});
             }
         }
     } else {
@@ -3755,11 +3856,11 @@ async function checkAllProgTests() {
 
         results = tests.map((t, i) => {
             const line = lines[i];
-            if (!line) return { ...t, out: "нет ответа", ok: false };
+            if (!line) return {...t, out: "нет ответа", ok: false};
             const outClean = line.trim();
-            if (outClean.startsWith("ERR:")) return { ...t, out: outClean.slice(4), ok: false };
+            if (outClean.startsWith("ERR:")) return {...t, out: outClean.slice(4), ok: false};
             const outNum = Number(outClean);
-            return { ...t, out: outClean, ok: Number.isFinite(outNum) && outNum === t.expected };
+            return {...t, out: outClean, ok: Number.isFinite(outNum) && outNum === t.expected};
         });
     }
 
@@ -3798,4 +3899,976 @@ function renderProgTestResults(results) {
             <span>ожидалось: <b>${r.expected}</b> · получено: <b>${String(r.out)}</b> ${r.ok ? "✅" : "❌"}</span>
         </div>
     `).join("");
+}
+
+
+/* ================= ЛОР / ВИКИ (подстраницы) ================= */
+const LORE_ADMINS = ['wafflon4y_', 'ajdarus', 'dam1rka'];
+
+let loreData = [];
+let loreCurrentId = 'sb';
+let loreSections = [];
+let loreCurrentSectionId = null;
+let loreEditing = false;
+let loreLoaded = false;
+
+function isLoreAdmin() {
+    if (!currentUser || !currentUser.nickname) return false;
+    return LORE_ADMINS.includes(currentUser.nickname.toLowerCase());
+}
+
+async function initLorePage(forceReload = false) {
+    if (loreLoaded && !forceReload) return;
+
+    const contentEl = document.getElementById('lore-content');
+    if (contentEl) contentEl.innerText = 'Загрузка хронологии...';
+
+    const {data, error} = await sb.rpc('lore_get_all');
+    if (error || !data) {
+        if (contentEl) contentEl.innerText = 'Не удалось загрузить хронологию.';
+        return;
+    }
+
+    loreData = data;
+    loreLoaded = true;
+
+    if (!loreData.find(p => p.id === loreCurrentId)) {
+        loreCurrentId = loreData.length ? loreData[0].id : 'sb';
+    }
+
+    renderLoreDropdown();
+    await loadLoreSections(loreCurrentId);
+    updateLoreAdminUI();
+}
+
+async function loadLoreSections(seasonId) {
+    const contentEl = document.getElementById('lore-content');
+    if (contentEl) contentEl.innerText = 'Загрузка...';
+
+    const {data, error} = await sb.rpc('lore_sections_get', {p_season_id: seasonId});
+    loreSections = (!error && Array.isArray(data)) ? data : [];
+
+    if (!loreSections.length) {
+        // fallback: если нет подстраниц, используем общий content сезона как одну
+        const season = loreData.find(x => x.id === seasonId);
+        if (season) {
+            loreSections = [{
+                id: seasonId + '_fallback',
+                season_id: seasonId,
+                group_label: 'Общее',
+                label: 'Обзор',
+                content: season.content || '<p>Текст пока не заполнен.</p>',
+                level: 1
+            }];
+        }
+    }
+
+    loreCurrentSectionId = loreSections.length ? loreSections[0].id : null;
+    renderLoreTocFromSections();
+    renderCurrentLoreSection();
+}
+
+function renderLoreDropdown() {
+    const menu = document.getElementById('lore-season-menu');
+    if (!menu) return;
+
+    menu.innerHTML = loreData.map(p => `
+        <div class="lore-season-item ${p.id === loreCurrentId ? 'active' : ''}"
+             onclick="selectLoreSeason('${p.id}')">
+            ${escapeHtml(p.label)}
+        </div>
+    `).join('');
+}
+
+function toggleLoreDropdown(e) {
+    if (e) e.stopPropagation();
+    const menu = document.getElementById('lore-season-menu');
+    if (menu) menu.classList.toggle('open');
+}
+
+async function selectLoreSeason(id) {
+    if (loreEditing) {
+        if (!confirm('Идут правки. Переключить сезон без сохранения?')) return;
+        toggleLoreEdit(false);
+    }
+    loreCurrentId = id;
+    document.getElementById('lore-season-menu').classList.remove('open');
+    renderLoreDropdown();
+    await loadLoreSections(id);
+}
+
+function renderLoreTocFromSections() {
+    const tocEl = document.getElementById('lore-toc');
+    if (!tocEl) return;
+
+    if (!loreSections.length) {
+        tocEl.innerHTML = '';
+        return;
+    }
+
+    let html = '';
+    let lastGroup = null;
+
+    loreSections.forEach(sec => {
+        if (sec.group_label !== lastGroup) {
+            lastGroup = sec.group_label;
+            const firstId = sec.id;
+            html += `<div class="lore-toc-group" onclick="selectLoreSection('${firstId}')">${escapeHtml(sec.group_label)}</div>`;
+        }
+
+        const subClass = sec.level === 2 ? ' lore-toc-sub' : '';
+        const active = sec.id === loreCurrentSectionId ? ' active' : '';
+
+        html += `<div class="lore-toc-item${subClass}${active}" data-id="${sec.id}"
+                      onclick="selectLoreSection('${sec.id}')">${escapeHtml(sec.label)}</div>`;
+    });
+
+    tocEl.innerHTML = html;
+}
+
+function selectLoreSection(sectionId) {
+    if (loreEditing) {
+        if (!confirm('Ты редактируешь текст. Переключить раздел без сохранения?')) return;
+        toggleLoreEdit(false);
+    }
+    loreCurrentSectionId = sectionId;
+    renderLoreTocFromSections();
+    renderCurrentLoreSection();
+}
+
+function renderCurrentLoreSection() {
+    const p = loreData.find(x => x.id === loreCurrentId);
+    const sec = loreSections.find(x => x.id === loreCurrentSectionId);
+
+    document.getElementById('lore-title').innerText = p ? (p.title || p.label) : '';
+
+    const contentEl = document.getElementById('lore-content');
+    if (contentEl && sec) {
+        contentEl.innerHTML = sec.content || '';
+        replaceSnowflakes(contentEl);
+    }
+
+
+    // Кнопки Фотоальбом / Карта
+    const photosLink = document.getElementById('lore-photos-link');
+    const saveLink = document.getElementById('lore-save-link');
+
+    if (photosLink) {
+        if (p && p.photos_url) {
+            photosLink.href = p.photos_url;
+            photosLink.classList.remove('hidden');
+        } else {
+            photosLink.classList.add('hidden');
+        }
+    }
+
+    if (saveLink) {
+        if (p && p.save_url) {
+            saveLink.href = p.save_url;
+            saveLink.classList.remove('hidden');
+        } else {
+            saveLink.classList.add('hidden');
+        }
+    }
+
+    const imgEl = document.getElementById('lore-info-img');
+    if (imgEl && p) imgEl.src = p.info_img || 'sky.png';
+
+    const startEl = document.getElementById('lore-start');
+    if (startEl && p) startEl.innerText = p.start_date || '—';
+
+    const finalEl = document.getElementById('lore-final');
+    if (finalEl && p) finalEl.innerText = p.final_date || '—';
+
+    const versEl = document.getElementById('lore-versions');
+    if (versEl && p) versEl.innerText = p.versions || '—';
+
+    const editImg = document.getElementById('lore-edit-info-img');
+    if (editImg && p) editImg.value = p.info_img || '';
+
+    const editStart = document.getElementById('lore-edit-start');
+    if (editStart && p) editStart.value = p.start_date || '';
+
+    const editFinal = document.getElementById('lore-edit-final');
+    if (editFinal && p) editFinal.value = p.final_date || '';
+
+    const editVers = document.getElementById('lore-edit-versions');
+    if (editVers && p) editVers.value = p.versions || '';
+}
+
+function updateLoreAdminUI() {
+    const bar = document.getElementById('lore-edit-bar');
+    const meta = document.getElementById('lore-admin-meta');
+    const allowed = isLoreAdmin();
+
+    if (bar) bar.style.display = allowed ? 'flex' : 'none';
+    if (meta) meta.style.display = (allowed && loreEditing) ? 'block' : 'none';
+}
+
+function toggleLoreEdit(forceState = null) {
+    if (!isLoreAdmin()) return;
+    loreEditing = (forceState === null) ? !loreEditing : forceState;
+
+    const contentEl = document.getElementById('lore-content');
+    const saveBtn = document.getElementById('lore-save-btn');
+    const editBtn = document.getElementById('lore-edit-toggle');
+    const meta = document.getElementById('lore-admin-meta');
+
+    if (contentEl) {
+        contentEl.contentEditable = loreEditing ? 'true' : 'false';
+        contentEl.classList.toggle('editing', loreEditing);
+    }
+
+    if (saveBtn) saveBtn.style.display = loreEditing ? 'inline-flex' : 'none';
+    if (editBtn) editBtn.innerText = loreEditing ? '✖ Отмена' : '✏️ Редактировать';
+    if (meta) meta.style.display = (isLoreAdmin() && loreEditing) ? 'block' : 'none';
+}
+
+async function compressImageToWebp(file, maxWidth = 1100, quality = 0.78) {
+    return new Promise((resolve) => {
+        const img = new Image();
+        const reader = new FileReader();
+
+        reader.onload = (e) => {
+            img.onload = () => {
+                let w = img.width;
+                let h = img.height;
+                if (w > maxWidth) {
+                    h = Math.round(h * (maxWidth / w));
+                    w = maxWidth;
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                canvas.toBlob((blob) => resolve(blob || file), 'image/webp', quality);
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+async function uploadLoreImageFile(file) {
+    const compressed = await compressImageToWebp(file);
+    const name = `lore_${Date.now()}.webp`;
+
+    const {error} = await sb.storage.from('wiki').upload(name, compressed, {
+        contentType: 'image/webp',
+        upsert: false
+    });
+
+    if (error) {
+        console.error(error);
+        alert('Ошибка загрузки картинки: ' + error.message);
+        return null;
+    }
+
+    const {data} = sb.storage.from('wiki').getPublicUrl(name);
+    return data.publicUrl;
+}
+
+async function uploadLoreContentImage(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const status = document.getElementById('lore-status');
+    if (status) {
+        status.style.color = 'var(--text-muted)';
+        status.innerText = 'Сжимаем и загружаем фото...';
+    }
+
+    const url = await uploadLoreImageFile(file);
+    event.target.value = '';
+
+    if (!url) {
+        if (status) {
+            status.style.color = '#f87171';
+            status.innerText = 'Ошибка загрузки';
+        }
+        return;
+    }
+
+    const contentEl = document.getElementById('lore-content');
+    if (contentEl) contentEl.focus();
+
+    const imgHtml = `<p><img src="${url}" alt="Фото из хроники" loading="lazy" decoding="async"></p>`;
+
+    const sel = window.getSelection();
+    if (contentEl && sel && sel.rangeCount > 0 && contentEl.contains(sel.anchorNode)) {
+        const range = sel.getRangeAt(0);
+        range.deleteContents();
+        const temp = document.createElement('div');
+        temp.innerHTML = imgHtml;
+        const node = temp.firstChild;
+        range.insertNode(node);
+        range.setStartAfter(node);
+        range.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(range);
+    } else if (contentEl) {
+        contentEl.insertAdjacentHTML('beforeend', imgHtml);
+    }
+
+    if (status) {
+        status.style.color = 'var(--lime)';
+        status.innerText = 'Фото добавлено (WebP)';
+        setTimeout(() => {
+            if (status) status.innerText = '';
+        }, 2500);
+    }
+}
+
+async function uploadLoreInfoImage(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const status = document.getElementById('lore-status');
+    if (status) status.innerText = 'Загружаем обложку...';
+
+    const url = await uploadLoreImageFile(file);
+    event.target.value = '';
+
+    if (url) {
+        document.getElementById('lore-edit-info-img').value = url;
+        document.getElementById('lore-info-img').src = url;
+        if (status) {
+            status.style.color = 'var(--lime)';
+            status.innerText = 'Обложка загружена';
+            setTimeout(() => {
+                if (status) status.innerText = '';
+            }, 2000);
+        }
+    } else if (status) {
+        status.style.color = '#f87171';
+        status.innerText = 'Ошибка загрузки обложки';
+    }
+}
+
+async function saveLorePage() {
+    if (!isLoreAdmin()) return;
+
+    const status = document.getElementById('lore-status');
+    if (status) {
+        status.style.color = 'var(--text-muted)';
+        status.innerText = 'Сохраняем...';
+    }
+
+    const contentHtml = document.getElementById('lore-content').innerHTML;
+
+    // 1. Сохраняем контент текущей подстраницы
+    if (loreCurrentSectionId) {
+        const {data: secData, error: secErr} = await sb.rpc('lore_section_save', {
+            p_token: currentUser.token,
+            p_id: loreCurrentSectionId,
+            p_content: contentHtml
+        });
+
+        if (secErr || !secData || secData.status !== 'ok') {
+            if (status) {
+                status.style.color = '#f87171';
+                status.innerText = (secData && secData.msg) || 'Ошибка сохранения раздела';
+            }
+            return;
+        }
+
+        const sec = loreSections.find(x => x.id === loreCurrentSectionId);
+        if (sec) sec.content = contentHtml;
+    }
+
+    // 2. Сохраняем метаданные сезона (обложка/даты)
+    const p = loreData.find(x => x.id === loreCurrentId);
+    if (p) {
+        const infoImg = document.getElementById('lore-edit-info-img').value.trim();
+        const start = document.getElementById('lore-edit-start').value.trim();
+        const final = document.getElementById('lore-edit-final').value.trim();
+        const versions = document.getElementById('lore-edit-versions').value.trim();
+
+        await sb.rpc('lore_save', {
+            p_token: currentUser.token,
+            p_id: loreCurrentId,
+            p_title: p.title,
+            p_content: p.content || '',
+            p_info_img: infoImg,
+            p_start: start,
+            p_final: final,
+            p_versions: versions
+        });
+
+        p.info_img = infoImg;
+        p.start_date = start;
+        p.final_date = final;
+        p.versions = versions;
+    }
+
+    if (status) {
+        status.style.color = 'var(--lime)';
+        status.innerText = '✅ Сохранено!';
+        setTimeout(() => {
+            if (status) status.innerText = '';
+        }, 2500);
+    }
+
+    toggleLoreEdit(false);
+    renderCurrentLoreSection();
+}
+
+function toggleLoreToc() {
+    const wrap = document.getElementById('lore-toc-wrap');
+    if (wrap) wrap.classList.toggle('collapsed');
+}
+
+// Закрытие выпадающего списка сезонов
+document.addEventListener('click', (e) => {
+    const dd = document.getElementById('lore-season-dd');
+    const menu = document.getElementById('lore-season-menu');
+    if (dd && menu && !dd.contains(e.target)) {
+        menu.classList.remove('open');
+    }
+});
+
+function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    }[s]));
+}
+
+/* ================= УВЕДОМЛЕНИЯ / ПОЧТА ================= */
+let userNotifications = [];
+
+async function processPendingPromo() {
+    if (!currentUser || !currentUser.token) return;
+    const code = localStorage.getItem('lc_pending_promo');
+    if (!code) return;
+
+    const {data, error} = await sb.rpc('promo_register', {
+        p_token: currentUser.token,
+        p_code: code
+    });
+
+    // Транзиентная ошибка сети — код НЕ удаляем, попробуем позже
+    if (error || !data) {
+        console.warn('promo_register failed:', error);
+        return;
+    }
+
+    // Сессия истекла — тоже НЕ удаляем, применим после перелогина
+    if (data.status === 'error' && (data.msg || '').includes('Сессия')) {
+        return;
+    }
+
+    // Терминальные статусы — код можно удалить
+    localStorage.removeItem('lc_pending_promo');
+
+    if (data.status === 'ok') {
+        showToast(`Промо активирован! +${data.reward ?? 0} ❄️`);
+    } else if (data.status === 'already_claimed') {
+        showToast('Этот промо уже получен', 'error');
+    } else if (data.status === 'already_registered') {
+        showToast('Промо уже ждёт тебя в почте');
+    } else {
+        showToast(data.msg || 'Промо-код недействителен', 'error');
+    }
+
+    await loadNotifications();
+}
+
+let notifLoading = false;
+
+async function loadNotifications() {
+    if (notifLoading) return;
+    if (!currentUser || !currentUser.token) {
+        userNotifications = [];
+        renderNotifications();
+        return;
+    }
+
+    notifLoading = true;
+    try {
+        const {data, error} = await sb.rpc('notifications_get', {
+            p_token: currentUser.token
+        });
+
+        if (error || !data || data.status !== 'ok') {
+            // При ошибке не затираем уже загруженный список
+            if (!userNotifications.length) renderNotifications();
+            return;
+        }
+
+        userNotifications = data.notifications || [];
+        renderNotifications();
+    } finally {
+        notifLoading = false;
+    }
+}
+
+function renderNotifications() {
+    const listEl = document.getElementById('notif-list');
+    const badgeEl = document.getElementById('notif-badge');
+    if (!listEl) return;
+
+    const unclaimed = userNotifications.filter(n => !n.is_claimed).length;
+    if (badgeEl) {
+        badgeEl.innerText = unclaimed;
+        badgeEl.style.display = unclaimed > 0 ? 'flex' : 'none';
+    }
+
+    if (!userNotifications.length) {
+        listEl.innerHTML = '<div class="notif-empty">Пока нет уведомлений.</div>';
+        return;
+    }
+
+    listEl.innerHTML = userNotifications.map(n => {
+        const isFortune = n.type === 'fortune';
+        const btnLabel = isFortune ? '🍪 Съесть' : 'Забрать';
+        const rewardHtml = n.reward > 0 ? ` (+${n.reward} ❄️)` : '';
+
+        return `
+            <div class="notif-item ${n.is_claimed ? 'claimed' : 'unclaimed'}">
+                <div class="notif-title">${escapeHtml(n.title)}${rewardHtml}</div>
+                <div class="notif-body">${escapeHtml(n.body)}</div>
+                <div class="notif-actions">
+                    ${n.is_claimed
+            ? `<span class="notif-claimed-label">${isFortune ? '✅ Съедено' : '✅ Получено'}</span>`
+            : `<button class="notif-claim-btn" onclick="claimNotification(${n.id}, this)">${btnLabel}</button>`
+        }
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    replaceSnowflakes(listEl);
+}
+
+async function claimNotification(id, btnEl) {
+    if (!currentUser || !currentUser.token) return;
+    if (btnEl) btnEl.disabled = true;
+
+    const {data, error} = await sb.rpc('notification_claim', {
+        p_token: currentUser.token,
+        p_id: id
+    });
+
+    if (error || !data || data.status !== 'ok') {
+        showToast((data && data.msg) || 'Не удалось получить награду', 'error');
+        if (btnEl) btnEl.disabled = false;
+        return;
+    }
+
+    if (typeof data.balance === 'number') {
+        applyBalance(data.balance);
+    }
+
+    if (data.type === 'fortune' && data.fortune) {
+        alert(`🍪 Предсказание:\n\n«${data.fortune}»`);
+    }
+
+    await loadNotifications();
+}
+
+function toggleNotifMenu(e) {
+    if (e) e.stopPropagation();
+    const panel = document.getElementById('notif-panel');
+    const overlay = document.getElementById('notif-overlay');
+    if (!panel || !overlay) return;
+
+    const willOpen = !panel.classList.contains('open');
+    panel.classList.toggle('open', willOpen);
+    overlay.classList.toggle('open', willOpen);
+
+    if (willOpen) {
+        if (!currentUser) {
+            openModal('auth-modal');
+            panel.classList.remove('open');
+            overlay.classList.remove('open');
+            return;
+        }
+        loadNotifications();
+    }
+}
+
+function closeNotifMenu() {
+    const panel = document.getElementById('notif-panel');
+    const overlay = document.getElementById('notif-overlay');
+    if (panel) panel.classList.remove('open');
+    if (overlay) overlay.classList.remove('open');
+}
+
+/* ================= ЗАДАНИЕ 31 ДЕКАБРЯ: МАДАГАСКАР ================= */
+const PENGUIN_DAY = 31;
+const PENGUIN_ANSWER = "пингвины-сыты";
+const PENGUIN_MAX_ATTEMPTS = 3;
+
+const PENGUIN_GUESTS = [
+    {id: "shkipper", name: "Шкипер", emoji: "🐧"},
+    {id: "kowalski", name: "Ковальски", emoji: "🧠"},
+    {id: "rico", name: "Рико", emoji: "💥"},
+    {id: "ryadovoy", name: "Рядовой", emoji: "🎀"},
+    {id: "gloria", name: "Глория", emoji: "🦛"},
+    {id: "alex", name: "Алекс", emoji: "🦁"},
+    {id: "marty", name: "Марти", emoji: "🦓"},
+    {id: "julian", name: "Король Джулиан", emoji: "👑"},
+    {id: "moris", name: "Морис", emoji: "🧐"},
+    {id: "mort", name: "Морт", emoji: "😜"}
+];
+
+// Индексы 0..9 = стулья №1..№10 по часовой стрелке
+const PENGUIN_SOLUTION = [
+    "shkipper", // 1
+    "kowalski", // 2
+    "rico",     // 3
+    "ryadovoy", // 4
+    "gloria",   // 5
+    "alex",     // 6
+    "marty",    // 7
+    "julian",   // 8
+    "moris",    // 9
+    "mort"      // 10
+];
+
+const PENGUIN_CLUES = [
+    "Шкипер — главный, он всегда сидит на стуле №1 (во главе стола).",
+    "Алекс не выносит суеты, поэтому садится строго напротив Шкипера.",
+    "Ковальски любит сидеть по правую руку (по часовой стрелке) от Шкипера.",
+    "Марти обожает смотреть в глаза Ковальски — садится ровно напротив него.",
+    "Рико и Рядовой неразлучны: оба сидят сразу после Ковальски по часовой стрелке, причём Рико — первым.",
+    "Король Джулиан требует трон напротив Рико.",
+    "Морис должен присматривать за Рядовым и садится напротив него.",
+    "Глория садится между Рядовым и Алексом.",
+    "Морт — тот самый «прилипала», который всегда рядом со Шкипером, но с другой стороны (не там, где Ковальски)."
+];
+
+let pengState = null;
+
+function isPenguinTask(task) {
+    if (!task) return false;
+    const t = (task.title || "").toLowerCase();
+    return task.day === PENGUIN_DAY
+        || task.file_name === "penguin"
+        || t.includes("трапез")
+        || t.includes("мадагаскар");
+}
+
+function pengStorageKey(day) {
+    return `lc_peng_${currentUser ? currentUser.nickname : "guest"}_${day}`;
+}
+
+function loadPengProgress(day) {
+    try {
+        const raw = localStorage.getItem(pengStorageKey(day));
+        if (raw) {
+            const p = JSON.parse(raw);
+            if (p && typeof p.attemptsLeft === "number") return p;
+        }
+    } catch (e) {
+    }
+    return {attemptsLeft: PENGUIN_MAX_ATTEMPTS, solved: false};
+}
+
+function savePengProgress() {
+    if (!pengState) return;
+    try {
+        localStorage.setItem(pengStorageKey(pengState.day), JSON.stringify({
+            attemptsLeft: pengState.attemptsLeft,
+            solved: pengState.solved
+        }));
+    } catch (e) {
+    }
+}
+
+function initPenguinForTask(task) {
+    const progress = loadPengProgress(task.day);
+    pengState = {
+        day: task.day,
+        attemptsLeft: progress.attemptsLeft,
+        solved: !!progress.solved,
+        seats: Array(10).fill(null),
+        pool: PENGUIN_GUESTS.map(g => g.id),
+        selectedId: null,
+        dragId: null
+    };
+
+    const fb = document.getElementById("peng-feedback");
+    if (fb) {
+        fb.innerText = "";
+        fb.style.color = "";
+    }
+
+    if (pengState.solved) {
+        if (fb) {
+            fb.style.color = "var(--lime)";
+            fb.innerText = "🎉 Ты уже успешно рассадил всех гостей!";
+        }
+    } else if (pengState.attemptsLeft <= 0) {
+        if (fb) {
+            fb.style.color = "#f87171";
+            fb.innerText = "❌ Попытки закончились! Трапеза сорвана.";
+        }
+    }
+
+    renderPenguinClues();
+    renderPenguinBoard();
+}
+
+function renderPenguinClues() {
+    const el = document.getElementById("peng-clues");
+    if (!el) return;
+    el.innerHTML = PENGUIN_CLUES.map(c => `<li>${escapeHtml(c)}</li>`).join("");
+}
+
+function getPengGuest(id) {
+    return PENGUIN_GUESTS.find(g => g.id === id) || null;
+}
+
+function renderPenguinBoard() {
+    if (!pengState) return;
+
+    const attemptsEl = document.getElementById("peng-attempts");
+    if (attemptsEl) attemptsEl.innerText = String(Math.max(0, pengState.attemptsLeft));
+
+    const btn = document.getElementById("peng-start-btn");
+    if (btn) {
+        btn.disabled = pengState.solved || pengState.attemptsLeft <= 0;
+        btn.style.opacity = btn.disabled ? "0.5" : "";
+        btn.style.cursor = btn.disabled ? "not-allowed" : "pointer";
+    }
+
+    const seatsEl = document.getElementById("peng-seats");
+    if (seatsEl) {
+        seatsEl.innerHTML = "";
+        for (let i = 0; i < 10; i++) {
+            const guestId = pengState.seats[i];
+            const guest = guestId ? getPengGuest(guestId) : null;
+            const seat = document.createElement("div");
+            seat.className = "peng-seat" + (i === 0 ? " main-seat" : "") + (guest ? " filled" : "");
+            seat.style.setProperty("--i", String(i));
+            seat.dataset.seat = String(i);
+
+            seat.innerHTML = `
+                <div class="peng-seat-num">Стул №${i + 1}${i === 0 ? " ⭐" : ""}</div>
+                ${guest
+                ? `<div class="peng-seat-occupant"><span class="peng-seat-emoji">${guest.emoji}</span> ${escapeHtml(guest.name)}</div>`
+                : `<div class="peng-seat-occupant" style="opacity:.55;">Пусто</div>`
+            }
+            `;
+
+            seat.ondragover = (e) => {
+                if (pengState.solved || pengState.attemptsLeft <= 0) return;
+                e.preventDefault();
+                seat.classList.add("drag-over");
+            };
+            seat.ondragleave = () => seat.classList.remove("drag-over");
+            seat.ondrop = (e) => onPengDropSeat(e, i);
+            seat.onclick = () => onPengSeatClick(i);
+
+            if (guest && !pengState.solved && pengState.attemptsLeft > 0) {
+                seat.draggable = true;
+                seat.ondragstart = (e) => onPengDragStart(e, guestId);
+            }
+
+            seatsEl.appendChild(seat);
+        }
+    }
+
+    const poolEl = document.getElementById("peng-pool");
+    if (poolEl) {
+        poolEl.innerHTML = "";
+        if (!pengState.pool.length) {
+            poolEl.innerHTML = `<span style="font-size:12px;color:var(--text-muted);">Все гости уже за столом</span>`;
+        } else {
+            pengState.pool.forEach(id => {
+                const g = getPengGuest(id);
+                if (!g) return;
+                const card = document.createElement("div");
+                card.className = "peng-card" + (pengState.selectedId === id ? " selected" : "");
+                card.draggable = !(pengState.solved || pengState.attemptsLeft <= 0);
+                card.innerHTML = `<span>${g.emoji}</span><span>${escapeHtml(g.name)}</span>`;
+                card.ondragstart = (e) => onPengDragStart(e, id);
+                card.onclick = (e) => {
+                    e.stopPropagation();
+                    onPengPoolClick(id);
+                };
+                poolEl.appendChild(card);
+            });
+        }
+    }
+
+    if (pengState.selectedId) {
+        document.querySelectorAll(".peng-seat").forEach(s => s.classList.add("selected-target"));
+    }
+
+    replaceSnowflakes(document.getElementById("task-penguin-wrap"));
+}
+
+function onPengDragStart(e, id) {
+    if (!pengState || pengState.solved || pengState.attemptsLeft <= 0) {
+        e.preventDefault();
+        return;
+    }
+    pengState.dragId = id;
+    pengState.selectedId = id;
+    e.dataTransfer.setData("text/plain", id);
+    e.dataTransfer.effectAllowed = "move";
+}
+
+function onPengDragOver(e) {
+    if (!pengState || pengState.solved || pengState.attemptsLeft <= 0) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    const pool = document.getElementById("peng-pool");
+    if (pool) pool.classList.add("drag-over");
+}
+
+function onPengDropSeat(e, seatIdx) {
+    e.preventDefault();
+    if (!pengState || pengState.solved || pengState.attemptsLeft <= 0) return;
+    const id = e.dataTransfer.getData("text/plain") || pengState.dragId;
+    pengState.dragId = null;
+    if (id) placePenguinAtSeat(id, seatIdx);
+}
+
+function onPengDropPool(e) {
+    e.preventDefault();
+    if (!pengState || pengState.solved || pengState.attemptsLeft <= 0) return;
+    const pool = document.getElementById("peng-pool");
+    if (pool) pool.classList.remove("drag-over");
+    const id = e.dataTransfer.getData("text/plain") || pengState.dragId;
+    pengState.dragId = null;
+    if (id) returnPenguinToPool(id);
+}
+
+function onPengPoolClick(id) {
+    if (!pengState || pengState.solved || pengState.attemptsLeft <= 0) return;
+    pengState.selectedId = pengState.selectedId === id ? null : id;
+    renderPenguinBoard();
+}
+
+function onPengSeatClick(seatIdx) {
+    if (!pengState || pengState.solved || pengState.attemptsLeft <= 0) return;
+
+    const occupantId = pengState.seats[seatIdx];
+
+    if (!pengState.selectedId) {
+        if (occupantId) {
+            pengState.selectedId = occupantId;
+            renderPenguinBoard();
+        }
+        return;
+    }
+
+    placePenguinAtSeat(pengState.selectedId, seatIdx);
+}
+
+function placePenguinAtSeat(guestId, seatIdx) {
+    if (!pengState || !guestId) return;
+
+    const prevSeatIdx = pengState.seats.indexOf(guestId);
+    const displacedId = pengState.seats[seatIdx];
+
+    pengState.pool = pengState.pool.filter(id => id !== guestId);
+
+    if (prevSeatIdx !== -1 && prevSeatIdx !== seatIdx) {
+        if (displacedId) {
+            pengState.seats[prevSeatIdx] = displacedId;
+        } else {
+            pengState.seats[prevSeatIdx] = null;
+        }
+    } else if (displacedId && displacedId !== guestId) {
+        if (!pengState.pool.includes(displacedId)) {
+            pengState.pool.push(displacedId);
+        }
+    }
+
+    pengState.seats[seatIdx] = guestId;
+    pengState.selectedId = null;
+
+    const seatedSet = new Set(pengState.seats.filter(Boolean));
+    pengState.pool = pengState.pool.filter(id => !seatedSet.has(id));
+
+    renderPenguinBoard();
+}
+
+function returnPenguinToPool(guestId) {
+    if (!pengState || !guestId) return;
+    const seatIdx = pengState.seats.indexOf(guestId);
+    if (seatIdx !== -1) pengState.seats[seatIdx] = null;
+    if (!pengState.pool.includes(guestId)) pengState.pool.push(guestId);
+    pengState.selectedId = null;
+    renderPenguinBoard();
+}
+
+function resetPenguinBoard() {
+    if (!pengState || pengState.solved || pengState.attemptsLeft <= 0) return;
+    pengState.seats = Array(10).fill(null);
+    pengState.pool = PENGUIN_GUESTS.map(g => g.id);
+    pengState.selectedId = null;
+    const fb = document.getElementById("peng-feedback");
+    if (fb) {
+        fb.innerText = "Рассадка сброшена. Попробуй ещё!";
+        fb.style.color = "var(--text-muted)";
+    }
+    renderPenguinBoard();
+}
+
+function checkPenguinFeast() {
+    if (!pengState || pengState.solved || pengState.attemptsLeft <= 0) return;
+    const fb = document.getElementById("peng-feedback");
+
+    const emptySeats = pengState.seats.filter(x => !x).length;
+    if (emptySeats > 0) {
+        if (fb) {
+            fb.style.color = "var(--gold, #facc15)";
+            fb.innerText = `Сначала рассади всех гостей! Свободных стульев: ${emptySeats}.`;
+        }
+        return;
+    }
+
+    let ok = true;
+    for (let i = 0; i < 10; i++) {
+        if (pengState.seats[i] !== PENGUIN_SOLUTION[i]) {
+            ok = false;
+            break;
+        }
+    }
+
+    if (ok) {
+        pengState.solved = true;
+        savePengProgress();
+        renderPenguinBoard();
+
+        if (fb) {
+            fb.style.color = "var(--lime)";
+            fb.innerText = "🎉 Все довольны рассадкой! Гости сыты и счастливы!";
+        }
+        if (typeof playVictorySound === "function") playVictorySound();
+
+        const answerInput = document.getElementById("task-answer-input");
+        if (answerInput) answerInput.value = PENGUIN_ANSWER;
+        setTimeout(() => sendAnswer(), 350);
+    } else {
+        pengState.attemptsLeft--;
+        savePengProgress();
+
+        if (typeof playErrorSound === "function") playErrorSound();
+
+        pengState.seats = Array(10).fill(null);
+        pengState.pool = PENGUIN_GUESTS.map(g => g.id);
+        pengState.selectedId = null;
+        renderPenguinBoard();
+
+        if (fb) {
+            if (pengState.attemptsLeft <= 0) {
+                fb.style.color = "#f87171";
+                fb.innerText = "❌ Кто-то остался недоволен, и попытки закончились! Трапеза сорвана.";
+            } else {
+                fb.style.color = "#f87171";
+                fb.innerText = `❌ Кто-то остался недоволен! Осталось попыток: ${pengState.attemptsLeft}. Расставляем заново.`;
+            }
+        }
+    }
 }

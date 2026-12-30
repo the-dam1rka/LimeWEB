@@ -6,7 +6,7 @@
     <title>ЛаймКрафт Hub</title>
     <link rel="icon" href="beb.png"/>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script>
-    <link rel="stylesheet" href="mog.css?v=35">
+    <link rel="stylesheet" href="mog.css?v=37">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
@@ -15,20 +15,34 @@
 
 <header>
     <div class="header-left">
-        <button class="burger-btn" onclick="toggleDrawer()"><span></span><span></span><span></span></button>
+        <button class="burger-btn" onclick="toggleDrawer()">
+            <span></span><span></span><span></span>
+        </button>
+
         <div class="logo" onclick="showPage('home')">
-            <img src="beb.png" alt="Иконка" style="width: 32px; height: 32px; border-radius: 6px; object-fit: cover;"/>
+            <img src="logo2.png" alt="Иконка" style="width: 32px; height: 32px; border-radius: 6px; object-fit: cover;"/>
             ЛаймКрафт <span>Hub</span>
         </div>
+
+        <link rel="icon" href="beb.png"/>
     </div>
-    <div class="user-pill" onclick="handleUserClick()">
-        <div class="avatar-box" style="width:34px; height:34px;">
-            <img id="header-avatar" src="ccat2.png" alt="Avatar" style="border-radius:8px;"/>
-            <img src="gg.png" class="avatar-wreath" alt=""/>
-        </div>
-        <div class="user-pill-info">
-            <span class="user-pill-name" id="header-nick">Войти в профиль</span>
-            <span class="user-pill-bal" id="header-bal">Нажми для входа</span>
+
+    <div class="header-right-group">
+        <button type="button" class="notif-btn" id="notif-btn" onclick="toggleNotifMenu(event)" title="Уведомления">
+            🔔
+            <span class="notif-badge" id="notif-badge" style="display:none;">0</span>
+        </button>
+
+        <div class="user-pill" onclick="handleUserClick()">
+            <div class="avatar-box" style="width:34px; height:34px;">
+                <img id="header-avatar" src="ccat2.png" alt="Avatar" style="border-radius:8px;"/>
+                <img src="gg.png" class="avatar-wreath" alt=""/>
+            </div>
+
+            <div class="user-pill-info">
+                <span class="user-pill-name" id="header-nick">Войти в профиль</span>
+                <span class="user-pill-bal" id="header-bal">Нажми для входа</span>
+            </div>
         </div>
     </div>
 </header>
@@ -83,7 +97,7 @@
                 информацию о сервере, вспомните историю сезонов и поучаствуете в зимнем ивенте.</p>
             <div class="plan-layout">
                 <div class="plan-image-col">
-                    <img src="puk.png" alt="У нас тут просто ВО"/>
+                    <img src="new_year_sticker.png" alt="У нас тут просто ВО"/>
                     <div class="plan-image-caption">У нас тут просто ВО</div>
                 </div>
                 <div class="plan-list-col">
@@ -459,20 +473,81 @@
         </div>
     </section>
 
-    <section id="page-lore" class="page">
-        <h1 style="margin-bottom:14px;">Хронология и Лор</h1>
-        <div class="season-tabs">
-            <button class="season-tab active" onclick="selectSeason(1, this)">1-й сезон</button>
-            <button class="season-tab" onclick="selectSeason(2, this)">2-й сезон</button>
-            <button class="season-tab" onclick="selectSeason(3, this)">3-й сезон</button>
-            <button class="season-tab" onclick="selectSeason(4, this)">Скайблок</button>
+        <section id="page-lore" class="page">
+        <div class="lore-layout">
+            <div class="lore-main">
+                <h1 class="lore-page-title" id="lore-title"></h1>
+                <div class="lore-edit-bar" id="lore-edit-bar" style="display:none;">
+                    <button class="btn" id="lore-edit-toggle" onclick="toggleLoreEdit()">✏️ Редактировать</button>
+                    <button class="btn btn-secondary" onclick="document.getElementById('lore-img-input').click()">🖼 Добавить фото в текст</button>
+                    <button class="btn" id="lore-save-btn" onclick="saveLorePage()" style="display:none;">💾 Сохранить</button>
+                    <input type="file" id="lore-img-input" accept="image/*" style="display:none;" onchange="uploadLoreContentImage(event)" />
+                    <span id="lore-status" style="font-size:13px; margin-left:8px;"></span>
+                </div>
+
+
+
+                <div class="lore-content" id="lore-content"></div>
+            </div>
+
+            <aside class="lore-sidebar">
+                <div class="lore-season-dd" id="lore-season-dd">
+                    <button class="lore-season-btn" onclick="toggleLoreDropdown()">
+                        <span id="lore-current-label">Сезоны</span>
+                        <span class="lore-dd-arrow">▾</span>
+                    </button>
+                    <div class="lore-season-menu" id="lore-season-menu"></div>
+                </div>
+
+                <div class="lore-info-card">
+                    <div class="lore-info-img-wrap">
+                        <img id="lore-info-img" src="sky.png" alt="Обложка сезона" loading="lazy" decoding="async" />
+                    </div>
+                    <div class="lore-info-meta">
+                        <div class="lore-meta-row">
+                            <span>Старт</span>
+                            <strong id="lore-start">29 июня 2024</strong>
+                        </div>
+                        <div class="lore-meta-row">
+                            <span>Финал</span>
+                            <strong id="lore-final">Сезон ещё идёт</strong>
+                        </div>
+                        <div class="lore-meta-row">
+                            <span>Версии</span>
+                            <strong id="lore-versions">1.21 → 26.4</strong>
+                        </div>
+                    </div>
+                                        <div class="lore-info-links" id="lore-info-links">
+                        <a class="lore-link-btn" id="lore-photos-link" href="#" target="_blank" rel="noopener">
+                            Фотоальбом
+                        </a>
+                        <a class="lore-link-btn" id="lore-save-link" href="#" target="_blank" rel="noopener">
+                            Карта
+                        </a>
+                    </div>
+                </div>
+                <div class="lore-toc-wrap" id="lore-toc-wrap">
+    <button type="button" class="lore-toc-toggle" onclick="toggleLoreToc()">
+        <span>📑 Оглавление</span>
+        <span class="lore-toc-arrow" id="lore-toc-arrow">▾</span>
+    </button>
+    <nav class="lore-toc" id="lore-toc"></nav>
+</div>
+
+                <div class="lore-admin-meta" id="lore-admin-meta" style="display:none;">
+                    <label>Картинка карточки (URL или загрузить):</label>
+                    <input type="text" id="lore-edit-info-img" placeholder="sky.png" />
+                    <button class="btn btn-secondary" style="width:100%; margin-bottom:8px;" onclick="document.getElementById('lore-info-file').click()">Загрузить обложку</button>
+                    <input type="file" id="lore-info-file" accept="image/*" style="display:none;" onchange="uploadLoreInfoImage(event)" />
+                    <label>Старт:</label>
+                    <input type="text" id="lore-edit-start" />
+                    <label>Финал:</label>
+                    <input type="text" id="lore-edit-final" />
+                    <label>Версии:</label>
+                    <input type="text" id="lore-edit-versions" />
+                </div>
+            </aside>
         </div>
-        <div class="wiki-layout">
-            <div class="card" id="season-content"></div>
-            <div class="infobox" id="season-infobox"></div>
-        </div>
-        <h2>Вики</h2>
-        <p>Ищем добровольцев, кто поможет написать лор сервера!</p>
     </section>
 
     <section id="page-mech-crafts" class="page">
@@ -893,6 +968,44 @@
             <div class="puzzle-board" id="puzzle-board"></div>
             <p id="puzzle-feedback" style="margin-top:10px; font-size:13px; font-weight:600;"></p>
         </div>
+                <div id="task-penguin-wrap" style="display:none;">
+            <div class="peng-head">
+                <span class="peng-attempts">Попыток: <strong id="peng-attempts">3</strong>/3</span>
+            </div>
+
+            <div class="peng-layout">
+                <div class="peng-clues-box">
+                    <h4>Предпочтения гостей</h4>
+                    <ol id="peng-clues"></ol>
+                </div>
+
+                <div class="peng-board-col">
+                    <div class="peng-table-area">
+                        <div class="peng-table-center">
+                            <span>🎄</span>
+                            <small>Круглый стол</small>
+                        </div>
+                        <div id="peng-seats"></div>
+                    </div>
+
+                    <div class="peng-pool-title">Скамейка гостей (перетащи или кликни, чтобы выбрать)</div>
+                    <div class="peng-pool" id="peng-pool"
+                         ondragover="onPengDragOver(event)"
+                         ondrop="onPengDropPool(event)"></div>
+
+                    <div class="peng-actions">
+                        <button type="button" class="btn" id="peng-start-btn" onclick="checkPenguinFeast()">
+                            🍽️ Начать трапезничать
+                        </button>
+                        <button type="button" class="btn btn-secondary" onclick="resetPenguinBoard()">
+                            ↺ Сбросить рассадку
+                        </button>
+                    </div>
+
+                    <p id="peng-feedback" class="peng-feedback"></p>
+                </div>
+            </div>
+        </div>
         <p id="task-feedback" style="margin-top:12px; font-weight:600; font-size:14px;"></p>
     </div>
 </div>
@@ -1022,5 +1135,15 @@
 <canvas id="snow-canvas"></canvas>
 
 <script src="dapp.js?v=35"></script>
+
+<div class="notif-overlay" id="notif-overlay" onclick="closeNotifMenu()"></div>
+
+<aside class="notif-panel" id="notif-panel">
+    <div class="notif-panel-header">
+        <strong>🔔 Уведомления</strong>
+        <button type="button" class="notif-close" onclick="closeNotifMenu()">✕</button>
+    </div>
+    <div class="notif-list" id="notif-list"></div>
+</aside>
 </body>
 </html>
